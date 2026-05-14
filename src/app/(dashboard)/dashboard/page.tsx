@@ -275,7 +275,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* Panel de vencimientos */}
-      <VencimientosPanel items={(allVencimientos ?? []) as Parameters<typeof VencimientosPanel>[0]['items']} />
+      <VencimientosPanel items={(allVencimientos ?? []) as unknown as Parameters<typeof VencimientosPanel>[0]['items']} />
     </div>
   )
 }
