@@ -25,9 +25,9 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser()
 
-  const isLoginPage = request.nextUrl.pathname === '/login'
-  const isPublicAsset = request.nextUrl.pathname.startsWith('/_next') ||
-    request.nextUrl.pathname.startsWith('/favicon')
+  const { pathname } = request.nextUrl
+  const isLoginPage = pathname === '/login'
+  const isPublicAsset = pathname.startsWith('/_next') || pathname.startsWith('/favicon')
 
   if (isPublicAsset) return supabaseResponse
 
@@ -41,6 +41,20 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)
+  }
+
+  // Restrict /kardex to encargado and auxiliar only
+  if (user && (pathname === '/kardex' || pathname.startsWith('/kardex/'))) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single()
+    if (profile?.role === 'profesor') {
+      const url = request.nextUrl.clone()
+      url.pathname = '/dashboard'
+      return NextResponse.redirect(url)
+    }
   }
 
   return supabaseResponse

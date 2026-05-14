@@ -165,7 +165,7 @@ export default function InventarioPage() {
           </Button>
           {userRole === 'encargado' && <ImportarDialog onImported={fetchItems} />}
           {(userRole === 'encargado' || userRole === 'auxiliar') && <RegistrarMovimientoDialog items={itemsForMovimiento} onCreated={fetchItems} />}
-          {userRole === 'encargado' && <AgregarItemDialog locations={locations} onCreated={fetchItems} />}
+          {(userRole === 'encargado' || userRole === 'auxiliar') && <AgregarItemDialog locations={locations} onCreated={fetchItems} />}
         </div>
       </div>
 

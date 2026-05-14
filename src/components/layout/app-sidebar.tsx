@@ -35,11 +35,11 @@ import { createClient } from '@/lib/supabase/client'
 import { useNotificationsBadge } from '@/hooks/use-notifications-badge'
 
 const navItems = [
-  { title: 'Dashboard',     href: '/dashboard',     icon: LayoutDashboard },
-  { title: 'Inventario',    href: '/inventario',     icon: FlaskConical    },
-  { title: 'Kardex',        href: '/kardex',         icon: ClipboardList   },
-  { title: 'Solicitudes',   href: '/solicitudes',    icon: FileText        },
-  { title: 'Notificaciones',href: '/notificaciones', icon: Bell            },
+  { title: 'Dashboard',     href: '/dashboard',     icon: LayoutDashboard, roles: null },
+  { title: 'Inventario',    href: '/inventario',     icon: FlaskConical,    roles: null },
+  { title: 'Kardex',        href: '/kardex',         icon: ClipboardList,   roles: ['Encargado', 'Auxiliar'] },
+  { title: 'Solicitudes',   href: '/solicitudes',    icon: FileText,        roles: null },
+  { title: 'Notificaciones',href: '/notificaciones', icon: Bell,            roles: null },
 ]
 
 interface AppSidebarProps {
@@ -113,7 +113,7 @@ export function AppSidebar({ userName, userRole, userId }: AppSidebarProps) {
             Navegación
           </SidebarGroupLabel>
           <SidebarMenu className="px-2 space-y-0.5">
-            {navItems.map((item) => {
+            {navItems.filter(item => !item.roles || item.roles.includes(userRole)).map((item) => {
               const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
               const isNotif = item.href === '/notificaciones'
               return (
