@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# claude / agents tooling
+.claude/
+.agents/
+.playwright-mcp/
+skills-lock.json
+
+# test scripts and screenshots
+test-*.js
+test-*.png
