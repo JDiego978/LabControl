@@ -1,26 +1,167 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono), ui-monospace, "Cascadia Code", monospace;
+  --font-heading: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* ─── LabControl — Colegio Americano de Cali ───────────────────────────────
+     Brand palette:
+       Azul institucional : #1565A8  → oklch(0.44 0.12 253)
+       Azul oscuro        : #0D4A82  → oklch(0.34 0.11 253)
+       Azul claro         : #DAEAF7  → oklch(0.93 0.04 253)
+       Dorado             : #F5C300  → oklch(0.83 0.19 90)
+       Dorado oscuro      : #C89800  → oklch(0.70 0.17 90)
+  ──────────────────────────────────────────────────────────────────────────── */
+
+  --background: oklch(0.965 0.010 253);
+  --foreground: oklch(0.14 0.025 253);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.14 0.025 253);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.14 0.025 253);
+
+  /* Azul institucional como primario */
+  --primary: oklch(0.44 0.12 253);
+  --primary-foreground: oklch(0.985 0 0);
+
+  --secondary: oklch(0.93 0.04 253);
+  --secondary-foreground: oklch(0.28 0.07 253);
+
+  --muted: oklch(0.93 0.015 253);
+  --muted-foreground: oklch(0.51 0.025 253);
+
+  /* Dorado como acento */
+  --accent: oklch(0.83 0.19 90);
+  --accent-foreground: oklch(0.15 0.04 90);
+
+  --destructive: oklch(0.565 0.24 27);
+  --destructive-foreground: oklch(0.985 0 0);
+
+  --border: oklch(0.87 0.018 253);
+  --input: oklch(0.90 0.014 253);
+  --ring: oklch(0.44 0.12 253);
+
+  --radius: 0.5rem;
+
+  /* Charts */
+  --chart-1: oklch(0.44 0.12 253);
+  --chart-2: oklch(0.83 0.19 90);
+  --chart-3: oklch(0.52 0.18 160);
+  --chart-4: oklch(0.62 0.15 30);
+  --chart-5: oklch(0.44 0.2 300);
+
+  /* ─── Sidebar — Azul institucional profundo ───────────────────────────── */
+  --sidebar: oklch(0.22 0.09 253);
+  --sidebar-foreground: oklch(0.87 0.018 253);
+  --sidebar-primary: oklch(0.83 0.19 90);
+  --sidebar-primary-foreground: oklch(0.15 0.04 90);
+  --sidebar-accent: oklch(0.30 0.10 253);
+  --sidebar-accent-foreground: oklch(0.93 0.04 253);
+  --sidebar-border: oklch(0.30 0.08 253);
+  --sidebar-ring: oklch(0.83 0.19 90);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans), system-ui, sans-serif;
+  }
+  html {
+    font-family: var(--font-sans), system-ui, sans-serif;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display), Georgia, serif;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+/* ─── Animaciones de entrada ──────────────────────────────────────────────── */
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.animate-fade-slide-up { animation: fadeSlideUp 0.45s ease-out forwards; }
+.animate-fade-in       { animation: fadeIn 0.3s ease-out forwards; }
+
+/* Stagger delays */
+.delay-75  { animation-delay: 75ms; }
+.delay-150 { animation-delay: 150ms; }
+.delay-225 { animation-delay: 225ms; }
+.delay-300 { animation-delay: 300ms; }
+.delay-375 { animation-delay: 375ms; }
+
+/* ─── Scrollbar refinada ──────────────────────────────────────────────────── */
+::-webkit-scrollbar        { width: 5px; height: 5px; }
+::-webkit-scrollbar-track  { background: transparent; }
+::-webkit-scrollbar-thumb  { background: oklch(0.75 0.02 253); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: oklch(0.60 0.04 253); }
+
+/* Números tabulares para datos */
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ─── Línea decorativa dorada para cards ─────────────────────────────────── */
+.card-gold-top::before {
+  content: '';
+  display: block;
+  height: 3px;
+  background: linear-gradient(90deg, oklch(0.83 0.19 90), oklch(0.70 0.17 90));
+  border-radius: 2px 2px 0 0;
 }
