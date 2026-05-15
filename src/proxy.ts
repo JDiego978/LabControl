@@ -43,16 +43,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Restrict certain routes to encargado and auxiliar only
+  // Restrict certain routes to encargado and auxiliar only.
+  // Role is read from app_metadata in the JWT (no extra DB query needed).
   const profesorRestricted = ['/kardex', '/inventario', '/configuracion']
   const isRestricted = profesorRestricted.some(p => pathname === p || pathname.startsWith(p + '/'))
   if (user && isRestricted) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-    if (profile?.role === 'profesor') {
+    const role = (user.app_metadata as Record<string, string> | undefined)?.role
+    if (role === 'profesor') {
       const url = request.nextUrl.clone()
       url.pathname = '/dashboard'
       return NextResponse.redirect(url)
