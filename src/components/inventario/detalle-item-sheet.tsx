@@ -373,10 +373,13 @@ export function DetalleItemSheet({ itemId, userRole, locations, allItems, onClos
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Ubicación</Label>
-                    <Select value={form.location_id} onValueChange={v => set('location_id', v ?? '')}>
+                    <Select
+                      value={form.location_id || '__none__'}
+                      onValueChange={(v: string | null) => set('location_id', !v || v === '__none__' ? '' : v)}
+                    >
                       <SelectTrigger className="h-11 text-base"><SelectValue placeholder="Sin ubicación" /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">Sin ubicación</SelectItem>
+                        <SelectItem value="__none__">Sin ubicación</SelectItem>
                         {locations.map(loc => (
                           <SelectItem key={loc.id} value={loc.id}>{loc.name}</SelectItem>
                         ))}

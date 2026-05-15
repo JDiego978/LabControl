@@ -14,6 +14,7 @@ interface Request {
   practice_name: string | null
   class_group: string | null
   created_at: string
+  teacher_id: string | null
   profiles: { full_name: string } | null
   request_items: { id: string }[]
 }
@@ -46,14 +47,30 @@ export default function SolicitudesPage() {
     const supabase = createClient()
     let query = supabase
       .from('requests')
-      .select('id, status, practice_name, class_group, created_at, profiles!requests_teacher_id_fkey(full_name), request_items(id)')
+      .select('id, status, practice_name, class_group, created_at, teacher_id, request_items(id)')
       .order('created_at', { ascending: false })
     if (role === 'profesor' && uid) query = query.eq('teacher_id', uid)
     const [{ data: reqs }, { data: its }] = await Promise.all([
       query,
       supabase.from('items').select('id, name, code, unit, active').order('code'),
     ])
-    setRequests((reqs as unknown as Request[]) ?? [])
+    type RawRequest = Omit<Request, 'profiles'>
+    const rawReqs: RawRequest[] = (reqs as unknown as RawRequest[]) ?? []
+    // Fetch profiles for all unique teacher_ids separately to avoid RLS issues on joins
+    const teacherIds = [...new Set(rawReqs.map(r => r.teacher_id).filter(Boolean))] as string[]
+    let profileMap: Record<string, string> = {}
+    if (teacherIds.length > 0) {
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, full_name')
+        .in('id', teacherIds)
+      profileMap = Object.fromEntries((profs ?? []).map((p: { id: string; full_name: string }) => [p.id, p.full_name]))
+    }
+    const requestsWithProfiles: Request[] = rawReqs.map(r => ({
+      ...r,
+      profiles: r.teacher_id && profileMap[r.teacher_id] ? { full_name: profileMap[r.teacher_id] } : null,
+    }))
+    setRequests(requestsWithProfiles)
     setItems(((its as unknown as ItemSimple[]) ?? []).filter(i => i.active !== false))
     setLoading(false)
   }, [])

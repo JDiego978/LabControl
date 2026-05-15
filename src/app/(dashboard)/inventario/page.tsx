@@ -100,9 +100,10 @@ export default function InventarioPage() {
 
   const filtered = items.filter(item => {
     if (!showInactive && item.active === false) return false
-    const q = search.toLowerCase()
-    const matchSearch = !q || item.name.toLowerCase().includes(q) || item.code.toLowerCase().includes(q) ||
-      (item.chemical_details?.formula ?? '').toLowerCase().includes(q)
+    const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    const q = normalize(search)
+    const matchSearch = !q || normalize(item.name).includes(q) || normalize(item.code).includes(q) ||
+      normalize(item.chemical_details?.formula ?? '').includes(q)
     const matchCat = category === 'all' || item.category === category
     const matchLoc = locationFilter === 'all' || item.location?.name === locationFilter
     const matchStatus = statusFilter === 'all' || getStatus(item) === statusFilter

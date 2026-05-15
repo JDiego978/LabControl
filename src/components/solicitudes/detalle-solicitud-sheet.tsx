@@ -58,12 +58,21 @@ export function DetalleSolicitudSheet({ requestId, userRole, userId, onClose, on
     supabase
       .from('requests')
       .select(`id, status, practice_name, class_group, notes, created_at, teacher_id,
-        profiles!requests_teacher_id_fkey(full_name),
         request_items(id, quantity_requested, quantity_delivered, items(name, unit, code))`)
       .eq('id', requestId)
       .single()
-      .then(({ data }) => {
+      .then(async ({ data }) => {
+        if (!data) { setLoading(false); return }
         const r = data as unknown as RequestDetail
+        // Fetch teacher profile separately to avoid RLS join issues
+        if (r.teacher_id) {
+          const { data: prof } = await supabase
+            .from('profiles')
+            .select('full_name')
+            .eq('id', r.teacher_id)
+            .single()
+          r.profiles = prof ? { full_name: (prof as { full_name: string }).full_name } : null
+        }
         setRequest(r)
         setLoading(false)
       })

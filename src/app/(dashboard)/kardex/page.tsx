@@ -17,6 +17,7 @@ interface KardexRow {
   stock_after: number
   reason: string
   created_at: string
+  user_id: string | null
   items: { name: string; unit: string } | null
   profiles: { full_name: string } | null
 }
@@ -53,12 +54,30 @@ export default function KardexPage() {
     const [{ data: movs }, { data: its }] = await Promise.all([
       supabase
         .from('kardex')
-        .select('id, movement_type, quantity, stock_before, stock_after, reason, created_at, items(name, unit), profiles(full_name)')
+        .select('id, movement_type, quantity, stock_before, stock_after, reason, created_at, user_id, items(name, unit)')
         .order('created_at', { ascending: false })
         .limit(200),
       supabase.from('items').select('id, name, code, stock_current, unit, active').order('code'),
     ])
-    setMovements((movs as unknown as KardexRow[]) ?? [])
+    type RawKardex = Omit<KardexRow, 'profiles'>
+    const rawMovs: RawKardex[] = (movs as unknown as RawKardex[]) ?? []
+    // Fetch profiles separately to avoid RLS issues on joins
+    const userIds = [...new Set(rawMovs.map(m => m.user_id).filter(Boolean))] as string[]
+    let profileMap: Record<string, string> = {}
+    if (userIds.length > 0) {
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, full_name')
+        .in('id', userIds)
+      profileMap = Object.fromEntries((profs ?? []).map((p: { id: string; full_name: string }) => [p.id, p.full_name]))
+    }
+    const movsWithProfiles: KardexRow[] = rawMovs.map(m => ({
+      ...m,
+      profiles: m.user_id && profileMap[m.user_id]
+        ? { full_name: profileMap[m.user_id] }
+        : null,
+    }))
+    setMovements(movsWithProfiles)
     setItems(((its as unknown as ItemSimple[]) ?? []).filter(i => i.active !== false))
     setLoading(false)
   }, [])
