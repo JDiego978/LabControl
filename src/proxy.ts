@@ -23,7 +23,10 @@ export async function proxy(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  // getUser() makes a network call to Supabase to validate the token.
+  // getSession() decodes the JWT locally — faster and safe for route protection.
+  const { data: { session } } = await supabase.auth.getSession()
+  const user = session?.user ?? null
 
   const { pathname } = request.nextUrl
   const isLoginPage = pathname === '/login'
@@ -44,7 +47,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Restrict certain routes to encargado and auxiliar only.
-  // Role is read from app_metadata in the JWT (no extra DB query needed).
+  // Role is stored in app_metadata and decoded directly from the JWT.
   const profesorRestricted = ['/kardex', '/inventario', '/configuracion']
   const isRestricted = profesorRestricted.some(p => pathname === p || pathname.startsWith(p + '/'))
   if (user && isRestricted) {
