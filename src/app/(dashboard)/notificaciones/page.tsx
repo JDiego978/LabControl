@@ -121,6 +121,8 @@ export default function NotificacionesPage() {
   const [feed, setFeed] = useState<FeedItem[]>([])
   const [loading, setLoading] = useState(true)
   const [connected, setConnected] = useState(false)
+  const [userRole, setUserRole] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
   const newIds = useRef<Set<string>>(new Set())
 
   const prepend = useCallback((item: FeedItem) => {
@@ -129,13 +131,49 @@ export default function NotificacionesPage() {
   }, [])
 
   // Carga histórica
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (role: string | null, uid: string | null) => {
     const supabase = createClient()
 
+    // Profesor: only their own requests (approved/rejected/delivered)
+    if (role === 'profesor' && uid) {
+      const { data: reqs } = await supabase
+        .from('requests')
+        .select('id, status, practice_name, class_group, created_at, teacher_id')
+        .eq('teacher_id', uid)
+        .in('status', ['aprobado', 'rechazado', 'entregado', 'cancelado'])
+        .order('created_at', { ascending: false })
+        .limit(50)
+
+      type ReqRow = { id: string; status: string; practice_name: string | null; class_group: string | null; created_at: string }
+      const reqItems: FeedItem[] = ((reqs ?? []) as unknown as ReqRow[]).map((r) => {
+        const name = r.practice_name ?? 'Sin nombre'
+        const group = r.class_group ? ` · ${r.class_group}` : ''
+        const statusKindMap: Record<string, EventKind> = {
+          aprobado:  'solicitud_aprobada',
+          rechazado: 'solicitud_rechazada',
+          entregado: 'solicitud_entregada',
+          cancelado: 'solicitud_rechazada',
+        }
+        const kind: EventKind = statusKindMap[r.status] ?? 'solicitud_aprobada'
+        return {
+          id: r.id,
+          kind,
+          title: r.practice_name ? `"${name}"${group}` : 'Tu solicitud',
+          body: `${kindConfig[kind].label} por el encargado`,
+          meta: relativeTime(r.created_at),
+          created_at: r.created_at,
+        }
+      })
+      setFeed(reqItems)
+      setLoading(false)
+      return
+    }
+
+    // Encargado / Auxiliar: full feed
     const [{ data: reqs }, { data: movs }] = await Promise.all([
       supabase
         .from('requests')
-        .select('id, status, practice_name, class_group, created_at, updated_at, profiles!requests_teacher_id_fkey(full_name)')
+        .select('id, status, practice_name, class_group, created_at, updated_at, teacher_id')
         .order('created_at', { ascending: false })
         .limit(40),
       supabase
@@ -145,11 +183,20 @@ export default function NotificacionesPage() {
         .limit(30),
     ])
 
-    type ReqRow = { id: string; status: string; practice_name: string | null; class_group: string | null; created_at: string; updated_at: string | null; profiles: { full_name: string } | null }
-    const reqItems: FeedItem[] = ((reqs ?? []) as unknown as ReqRow[]).map((r) => {
+    // Fetch profiles for request teachers separately
+    type RawReq = { id: string; status: string; practice_name: string | null; class_group: string | null; created_at: string; teacher_id: string | null }
+    const rawReqs: RawReq[] = (reqs as unknown as RawReq[]) ?? []
+    const teacherIds = [...new Set(rawReqs.map(r => r.teacher_id).filter(Boolean))] as string[]
+    let profileMap: Record<string, string> = {}
+    if (teacherIds.length > 0) {
+      const { data: profs } = await supabase.from('profiles').select('id, full_name').in('id', teacherIds)
+      profileMap = Object.fromEntries((profs ?? []).map((p: { id: string; full_name: string }) => [p.id, p.full_name]))
+    }
+
+    const reqItems: FeedItem[] = rawReqs.map((r) => {
       const name = r.practice_name ?? 'Sin nombre'
       const group = r.class_group ? ` · ${r.class_group}` : ''
-      const teacher = (r.profiles as { full_name: string } | null)?.full_name ?? 'Profesor'
+      const teacher = r.teacher_id ? (profileMap[r.teacher_id] ?? 'Profesor') : 'Profesor'
       const statusKindMap: Record<string, EventKind> = {
         pendiente:  'nueva_solicitud',
         aprobado:   'solicitud_aprobada',
@@ -189,73 +236,88 @@ export default function NotificacionesPage() {
 
   // Supabase Realtime
   useEffect(() => {
-    loadHistory()
-
     const supabase = createClient()
+    let channelRef: ReturnType<typeof supabase.channel> | null = null
 
-    const channel = supabase
-      .channel('notificaciones-feed')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'requests' }, async (payload) => {
-        const r = payload.new as { id: string; status: string; practice_name: string | null; class_group: string | null; teacher_id: string; created_at: string }
-        const { data: prof } = await supabase.from('profiles').select('full_name').eq('id', r.teacher_id).single()
-        const teacher = prof?.full_name ?? 'Profesor'
-        const name = r.practice_name ?? 'Sin nombre'
-        const group = r.class_group ? ` · ${r.class_group}` : ''
-        prepend({
-          id: r.id,
-          kind: 'nueva_solicitud',
-          title: r.practice_name ? `"${name}"${group}` : `Solicitud de ${teacher}`,
-          body: `Nueva solicitud enviada por ${teacher}`,
-          meta: 'Ahora mismo',
-          created_at: r.created_at,
-        })
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'requests' }, (payload) => {
-        const r = payload.new as { id: string; status: string; practice_name: string | null; created_at: string }
-        const prev = payload.old as { status: string }
-        if (prev.status === r.status) return
-        const statusKindMap: Record<string, EventKind> = {
-          aprobado:  'solicitud_aprobada',
-          rechazado: 'solicitud_rechazada',
-          entregado: 'solicitud_entregada',
-          cancelado: 'solicitud_rechazada',
-        }
-        const kind = statusKindMap[r.status]
-        if (!kind) return
-        const name = r.practice_name ?? 'Sin nombre'
-        prepend({
-          id: `${r.id}-${r.status}`,
-          kind,
-          title: r.practice_name ? `"${name}"` : 'Solicitud',
-          body: `Estado cambiado a ${kindConfig[kind].label.toLowerCase()}`,
-          meta: 'Ahora mismo',
-          created_at: new Date().toISOString(),
-        })
-        // Actualizar el item existente en el feed
-        setFeed(prev => prev.map(f =>
-          f.id === r.id ? { ...f, kind, body: `Estado: ${kindConfig[kind].label.toLowerCase()}` } : f
-        ))
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'kardex' }, async (payload) => {
-        const m = payload.new as { id: string; movement_type: string; quantity: number; reason: string; item_id: string; user_id: string; created_at: string }
-        const [{ data: item }, { data: prof }] = await Promise.all([
-          supabase.from('items').select('name, unit').eq('id', m.item_id).single(),
-          supabase.from('profiles').select('full_name').eq('id', m.user_id).single(),
-        ])
-        prepend({
-          id: `kardex-${m.id}`,
-          kind: kardexKind(m.movement_type),
-          title: item?.name ?? 'Movimiento',
-          body: `${m.quantity} ${item?.unit ?? ''} · ${m.reason}${prof?.full_name ? ` · ${prof.full_name}` : ''}`,
-          meta: 'Ahora mismo',
-          created_at: m.created_at,
-        })
-      })
-      .subscribe((status) => {
-        setConnected(status === 'SUBSCRIBED')
-      })
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return
+      setUserId(user.id)
+      supabase.from('profiles').select('role').eq('id', user.id).single().then(({ data }) => {
+        const role = data?.role ?? null
+        setUserRole(role)
+        loadHistory(role, user.id)
 
-    return () => { supabase.removeChannel(channel) }
+        channelRef = supabase
+          .channel('notificaciones-feed')
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'requests' }, async (payload) => {
+            const r = payload.new as { id: string; status: string; practice_name: string | null; class_group: string | null; teacher_id: string; created_at: string }
+            // For profesor, new requests are irrelevant — only status changes matter
+            if (role === 'profesor') return
+            const { data: prof } = await supabase.from('profiles').select('full_name').eq('id', r.teacher_id).single()
+            const teacher = prof?.full_name ?? 'Profesor'
+            const name = r.practice_name ?? 'Sin nombre'
+            const group = r.class_group ? ` · ${r.class_group}` : ''
+            prepend({
+              id: r.id,
+              kind: 'nueva_solicitud',
+              title: r.practice_name ? `"${name}"${group}` : `Solicitud de ${teacher}`,
+              body: `Nueva solicitud enviada por ${teacher}`,
+              meta: 'Ahora mismo',
+              created_at: r.created_at,
+            })
+          })
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'requests' }, async (payload) => {
+            const r = payload.new as { id: string; status: string; practice_name: string | null; teacher_id: string; created_at: string }
+            const prev = payload.old as { status: string }
+            if (prev.status === r.status) return
+            // Profesor only cares about status changes on their own requests
+            if (role === 'profesor' && r.teacher_id !== user.id) return
+            const statusKindMap: Record<string, EventKind> = {
+              aprobado:  'solicitud_aprobada',
+              rechazado: 'solicitud_rechazada',
+              entregado: 'solicitud_entregada',
+              cancelado: 'solicitud_rechazada',
+            }
+            const kind = statusKindMap[r.status]
+            if (!kind) return
+            const name = r.practice_name ?? 'Sin nombre'
+            prepend({
+              id: `${r.id}-${r.status}`,
+              kind,
+              title: r.practice_name ? `"${name}"` : 'Tu solicitud',
+              body: role === 'profesor'
+                ? `${kindConfig[kind].label} por el encargado`
+                : `Estado cambiado a ${kindConfig[kind].label.toLowerCase()}`,
+              meta: 'Ahora mismo',
+              created_at: new Date().toISOString(),
+            })
+            setFeed(prev => prev.map(f =>
+              f.id === r.id ? { ...f, kind, body: `Estado: ${kindConfig[kind].label.toLowerCase()}` } : f
+            ))
+          })
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'kardex' }, async (payload) => {
+            if (role === 'profesor') return
+            const m = payload.new as { id: string; movement_type: string; quantity: number; reason: string; item_id: string; user_id: string; created_at: string }
+            const [{ data: item }, { data: prof }] = await Promise.all([
+              supabase.from('items').select('name, unit').eq('id', m.item_id).single(),
+              supabase.from('profiles').select('full_name').eq('id', m.user_id).single(),
+            ])
+            prepend({
+              id: `kardex-${m.id}`,
+              kind: kardexKind(m.movement_type),
+              title: item?.name ?? 'Movimiento',
+              body: `${m.quantity} ${item?.unit ?? ''} · ${m.reason}${prof?.full_name ? ` · ${prof.full_name}` : ''}`,
+              meta: 'Ahora mismo',
+              created_at: m.created_at,
+            })
+          })
+          .subscribe((status) => {
+            setConnected(status === 'SUBSCRIBED')
+          })
+      })
+    })
+
+    return () => { if (channelRef) supabase.removeChannel(channelRef) }
   }, [loadHistory, prepend])
 
   return (
@@ -276,7 +338,9 @@ export default function NotificacionesPage() {
           >
             Notificaciones
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">Solicitudes y movimientos en tiempo real</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            {userRole === 'profesor' ? 'Estado de tus solicitudes en tiempo real' : 'Solicitudes y movimientos en tiempo real'}
+          </p>
         </div>
         <div className="flex items-center gap-2 pt-1">
           <div className="flex items-center gap-1.5 text-xs font-medium"
@@ -284,7 +348,7 @@ export default function NotificacionesPage() {
             <Wifi className="h-3.5 w-3.5" />
             <span>{connected ? 'En vivo' : 'Conectando…'}</span>
           </div>
-          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={loadHistory}>
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => loadHistory(userRole, userId)}>
             Actualizar
           </Button>
         </div>

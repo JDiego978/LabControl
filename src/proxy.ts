@@ -43,8 +43,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Restrict /kardex to encargado and auxiliar only
-  if (user && (pathname === '/kardex' || pathname.startsWith('/kardex/'))) {
+  // Restrict certain routes to encargado and auxiliar only
+  const profesorRestricted = ['/kardex', '/inventario', '/configuracion']
+  const isRestricted = profesorRestricted.some(p => pathname === p || pathname.startsWith(p + '/'))
+  if (user && isRestricted) {
     const { data: profile } = await supabase
       .from('profiles')
       .select('role')

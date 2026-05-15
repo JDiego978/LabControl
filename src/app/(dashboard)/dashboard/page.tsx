@@ -1,4 +1,4 @@
-import { FlaskConical, AlertTriangle, CalendarX2, ClipboardList, TrendingDown, TrendingUp } from 'lucide-react'
+import { FlaskConical, AlertTriangle, CalendarX2, ClipboardList, TrendingDown, TrendingUp, CheckCircle2, XCircle, Clock, Package2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { createClient } from '@/lib/supabase/server'
 import { VencimientosPanel } from '@/components/inventario/vencimientos-panel'
@@ -12,6 +12,14 @@ const movementStyle: Record<string, { bg: string; text: string; border: string }
 
 const movTypeLabel: Record<string, string> = {
   entrada: 'Entrada', salida: 'Salida', ajuste: 'Ajuste', baja: 'Baja',
+}
+
+const statusStyle: Record<string, { label: string; bg: string; text: string; border: string }> = {
+  pendiente: { label: 'Pendiente', bg: 'oklch(0.97 0.025 90)',  text: 'oklch(0.55 0.18 90)',  border: 'oklch(0.85 0.12 90)'  },
+  aprobado:  { label: 'Aprobado',  bg: 'oklch(0.93 0.04 253)', text: 'oklch(0.44 0.12 253)', border: 'oklch(0.75 0.07 253)' },
+  rechazado: { label: 'Rechazado', bg: 'oklch(0.97 0.025 27)',  text: 'oklch(0.51 0.22 27)',   border: 'oklch(0.82 0.08 27)'  },
+  entregado: { label: 'Entregado', bg: 'oklch(0.96 0.03 145)',  text: 'oklch(0.38 0.15 145)',  border: 'oklch(0.80 0.08 145)' },
+  cancelado: { label: 'Cancelado', bg: 'oklch(0.95 0 0)',       text: 'oklch(0.45 0 0)',       border: 'oklch(0.80 0 0)'      },
 }
 
 function formatRelativeDate(dateStr: string) {
@@ -33,6 +41,183 @@ export default async function DashboardPage() {
   const in30 = new Date(now)
   in30.setDate(in30.getDate() + 30)
 
+  const { data: { user } } = await supabase.auth.getUser()
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role, full_name')
+    .eq('id', user!.id)
+    .single()
+
+  const isProfesor = profile?.role === 'profesor'
+
+  // ── PROFESOR VIEW ──────────────────────────────────────────────────────────
+  if (isProfesor) {
+    type ReqRow = {
+      id: string; status: string; practice_name: string | null
+      class_group: string | null; created_at: string; request_items: { id: string }[]
+    }
+    const { data: myRequests } = await supabase
+      .from('requests')
+      .select('id, status, practice_name, class_group, created_at, request_items(id)')
+      .eq('teacher_id', user!.id)
+      .order('created_at', { ascending: false })
+      .limit(10)
+
+    const reqs = (myRequests ?? []) as unknown as ReqRow[]
+    const total = reqs.length
+    const pendientes = reqs.filter(r => r.status === 'pendiente').length
+    const aprobadas = reqs.filter(r => r.status === 'aprobado' || r.status === 'entregado').length
+    const rechazadas = reqs.filter(r => r.status === 'rechazado').length
+
+    const profesorStats = [
+      {
+        title: 'Mis solicitudes',
+        value: total.toString(),
+        icon: ClipboardList,
+        description: 'Total enviadas',
+        accentColor: 'oklch(0.44 0.12 253)',
+        lightBg: 'oklch(0.94 0.025 264)',
+        iconColor: 'oklch(0.44 0.12 253)',
+      },
+      {
+        title: 'Pendientes',
+        value: pendientes.toString(),
+        icon: Clock,
+        description: 'Esperando aprobación',
+        accentColor: 'oklch(0.70 0.17 90)',
+        lightBg: 'oklch(0.97 0.025 90)',
+        iconColor: 'oklch(0.70 0.17 90)',
+      },
+      {
+        title: 'Aprobadas',
+        value: aprobadas.toString(),
+        icon: CheckCircle2,
+        description: 'Aprobadas / entregadas',
+        accentColor: 'oklch(0.38 0.15 145)',
+        lightBg: 'oklch(0.96 0.03 145)',
+        iconColor: 'oklch(0.38 0.15 145)',
+      },
+      {
+        title: 'Rechazadas',
+        value: rechazadas.toString(),
+        icon: XCircle,
+        description: 'No aprobadas',
+        accentColor: 'oklch(0.565 0.24 27)',
+        lightBg: 'oklch(0.97 0.025 27)',
+        iconColor: 'oklch(0.565 0.24 27)',
+      },
+    ]
+
+    return (
+      <div className="space-y-7 animate-fade-in">
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.15em] uppercase mb-1.5"
+              style={{ color: 'oklch(0.83 0.19 90)', fontFamily: 'var(--font-sans)' }}>
+              Mis prácticas
+            </p>
+            <h1 className="text-3xl font-bold text-foreground"
+              style={{ fontFamily: 'var(--font-display)', letterSpacing: '-0.01em' }}>
+              Dashboard
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Bienvenido, {profile?.full_name ?? 'Profesor'}
+            </p>
+          </div>
+          <p className="text-xs text-muted-foreground pb-1">
+            Hoy, {now.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+          {profesorStats.map((stat, i) => (
+            <div
+              key={stat.title}
+              className="bg-card rounded-xl border overflow-hidden animate-fade-slide-up"
+              style={{ animationDelay: `${i * 75}ms`, opacity: 0, borderColor: 'var(--border)' }}
+            >
+              <div className="h-[3px] w-full" style={{ background: stat.accentColor }} />
+              <div className="p-4 sm:p-5">
+                <div className="flex items-start justify-between mb-3 sm:mb-4">
+                  <div className="p-2 sm:p-2.5 rounded-lg" style={{ background: stat.lightBg }}>
+                    <stat.icon className="h-4 w-4" style={{ color: stat.iconColor }} />
+                  </div>
+                </div>
+                <p className="text-3xl sm:text-4xl font-bold tabular leading-none mb-2"
+                  style={{ fontFamily: 'var(--font-display)', color: 'var(--foreground)' }}>
+                  {stat.value}
+                </p>
+                <p className="text-xs sm:text-sm font-semibold text-foreground mb-0.5">{stat.title}</p>
+                <p className="text-[11px] sm:text-xs text-muted-foreground hidden sm:block">{stat.description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Mis solicitudes recientes */}
+        <div className="bg-card rounded-xl border overflow-hidden animate-fade-slide-up"
+          style={{ opacity: 0, animationDelay: '300ms', borderColor: 'var(--border)' }}>
+          <div className="flex items-center gap-2 px-5 py-4"
+            style={{ borderBottom: '1px solid var(--border)', background: 'oklch(0.97 0.008 253)' }}>
+            <ClipboardList className="h-4 w-4" style={{ color: 'oklch(0.44 0.12 253)' }} />
+            <h2 className="font-semibold text-sm text-foreground" style={{ fontFamily: 'var(--font-display)' }}>
+              Mis solicitudes recientes
+            </h2>
+          </div>
+          <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
+            {reqs.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-10">
+                No has enviado solicitudes aún. Ve a <strong>Solicitudes</strong> para crear una.
+              </p>
+            ) : reqs.slice(0, 6).map(req => {
+              const s = statusStyle[req.status] ?? statusStyle.pendiente
+              return (
+                <div key={req.id} className="flex items-center gap-4 px-5 py-3.5 hover:bg-muted/20 transition-colors">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">
+                      {req.practice_name ?? 'Sin nombre'}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {req.class_group ? `${req.class_group} · ` : ''}{formatRelativeDate(req.created_at)} · {req.request_items.length} ítem{req.request_items.length !== 1 ? 's' : ''}
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-xs font-medium flex-shrink-0"
+                    style={{ background: s.bg, color: s.text, borderColor: s.border }}>
+                    {s.label}
+                  </Badge>
+                </div>
+              )
+            })}
+          </div>
+          {reqs.length > 6 && (
+            <div className="px-5 py-3 text-center" style={{ borderTop: '1px solid var(--border)' }}>
+              <p className="text-xs text-muted-foreground">
+                Mostrando 6 de <span className="font-semibold text-foreground">{reqs.length}</span> solicitudes —
+                ve a <strong>Solicitudes</strong> para ver todas
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Banner guía */}
+        {pendientes === 0 && aprobadas === 0 && total === 0 && (
+          <div className="rounded-xl p-6 flex items-start gap-4 animate-fade-slide-up"
+            style={{ opacity: 0, animationDelay: '375ms', background: 'oklch(0.94 0.025 264)', border: '1px solid oklch(0.80 0.06 264)' }}>
+            <Package2 className="h-5 w-5 flex-shrink-0 mt-0.5" style={{ color: 'oklch(0.44 0.12 253)' }} />
+            <div>
+              <p className="text-sm font-semibold text-foreground">Comienza creando tu primera solicitud</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Ve a <strong>Solicitudes</strong> en el menú lateral para solicitar materiales para tus prácticas de laboratorio.
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  // ── ENCARGADO / AUXILIAR VIEW ──────────────────────────────────────────────
   const [
     { data: allItems },
     { data: expiringItems },
@@ -235,7 +420,6 @@ export default async function DashboardPage() {
         </div>
 
         {/* Últimos movimientos */}
-
         <div className="lg:col-span-2 bg-card rounded-xl border animate-fade-slide-up delay-375"
           style={{ opacity: 0, borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2 px-4 sm:px-5 py-3 sm:py-4"

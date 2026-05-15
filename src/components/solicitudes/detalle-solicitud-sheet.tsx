@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Check, X, PackageCheck, Loader2 } from 'lucide-react'
+import { Check, X, PackageCheck, Loader2, FileText, ExternalLink } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
 interface RequestItem {
@@ -22,6 +22,7 @@ interface RequestDetail {
   notes: string | null
   created_at: string
   teacher_id: string | null
+  guide_url: string | null
   profiles: { full_name: string } | null
   request_items: RequestItem[]
 }
@@ -57,7 +58,7 @@ export function DetalleSolicitudSheet({ requestId, userRole, userId, onClose, on
     const supabase = createClient()
     supabase
       .from('requests')
-      .select(`id, status, practice_name, class_group, notes, created_at, teacher_id,
+      .select(`id, status, practice_name, class_group, notes, created_at, teacher_id, guide_url,
         request_items(id, quantity_requested, quantity_delivered, items(name, unit, code))`)
       .eq('id', requestId)
       .single()
@@ -220,6 +221,26 @@ export function DetalleSolicitudSheet({ requestId, userRole, userId, onClose, on
                       Notas adicionales
                     </p>
                     <p className="text-sm leading-relaxed">{request.notes}</p>
+                  </div>
+                )}
+
+                {/* Guía de práctica */}
+                {request.guide_url && (
+                  <div className="rounded-xl p-5" style={{ background: 'oklch(0.94 0.025 264)', border: '1px solid oklch(0.80 0.06 264)' }}>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">
+                      Guía de práctica
+                    </p>
+                    <a
+                      href={request.guide_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 text-sm font-medium transition-opacity hover:opacity-80"
+                      style={{ color: 'oklch(0.37 0.265 264)' }}
+                    >
+                      <FileText className="h-4 w-4 flex-shrink-0" />
+                      <span className="flex-1 truncate">Ver guía adjunta</span>
+                      <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
+                    </a>
                   </div>
                 )}
 

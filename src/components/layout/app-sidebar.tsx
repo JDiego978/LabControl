@@ -36,7 +36,7 @@ import { useNotificationsBadge } from '@/hooks/use-notifications-badge'
 
 const navItems = [
   { title: 'Dashboard',     href: '/dashboard',     icon: LayoutDashboard, roles: null },
-  { title: 'Inventario',    href: '/inventario',     icon: FlaskConical,    roles: null },
+  { title: 'Inventario',    href: '/inventario',     icon: FlaskConical,    roles: ['Encargado', 'Auxiliar'] },
   { title: 'Kardex',        href: '/kardex',         icon: ClipboardList,   roles: ['Encargado', 'Auxiliar'] },
   { title: 'Solicitudes',   href: '/solicitudes',    icon: FileText,        roles: null },
   { title: 'Notificaciones',href: '/notificaciones', icon: Bell,            roles: null },
@@ -152,8 +152,8 @@ export function AppSidebar({ userName, userRole, userId }: AppSidebarProps) {
           </SidebarMenu>
         </SidebarGroup>
 
-        {/* Sistema */}
-        <SidebarGroup className="mt-4">
+        {/* Sistema — solo encargado y auxiliar */}
+        {userRole !== 'Profesor' && <SidebarGroup className="mt-4">
           <SidebarGroupLabel
             className="text-[10px] font-semibold tracking-[0.18em] uppercase px-5 mb-1"
             style={{ color: 'oklch(0.40 0.045 253)' }}
@@ -184,7 +184,7 @@ export function AppSidebar({ userName, userRole, userId }: AppSidebarProps) {
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
-        </SidebarGroup>
+        </SidebarGroup>}
       </SidebarContent>
 
       {/* ── Footer — usuario ────────────────────────────────────────────────── */}

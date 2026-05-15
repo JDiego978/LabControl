@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Plus, Trash2, Loader2, Package, Search, ChevronDown, Check } from 'lucide-react'
+import { Plus, Trash2, Loader2, Package, Search, ChevronDown, Check, FileUp, X, FileText } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
 interface Item { id: string; name: string; code: string; unit: string }
@@ -146,6 +146,8 @@ export function NuevaSolicitudSheet({ items, onCreated }: Props) {
   const [class_group, setClassGroup] = useState('')
   const [notes, setNotes] = useState('')
   const [solicitudItems, setSolicitudItems] = useState<SolicitudItem[]>([{ item_id: '', quantity_requested: '' }])
+  const [guideFile, setGuideFile] = useState<File | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const addItem = () => setSolicitudItems(p => [...p, { item_id: '', quantity_requested: '' }])
   const removeItem = (idx: number) => setSolicitudItems(p => p.filter((_, i) => i !== idx))
@@ -155,6 +157,7 @@ export function NuevaSolicitudSheet({ items, onCreated }: Props) {
   const reset = () => {
     setPracticeName(''); setClassGroup(''); setNotes('')
     setSolicitudItems([{ item_id: '', quantity_requested: '' }])
+    setGuideFile(null)
     setError(null)
   }
 
@@ -188,6 +191,14 @@ export function NuevaSolicitudSheet({ items, onCreated }: Props) {
     )
 
     if (itemsErr) { setError(itemsErr.message); setLoading(false); return }
+
+    // Upload practice guide if provided
+    if (guideFile) {
+      const fd = new FormData()
+      fd.append('file', guideFile)
+      fd.append('requestId', req.id)
+      await fetch('/api/practice-guide', { method: 'POST', body: fd })
+    }
 
     setLoading(false)
     setOpen(false)
@@ -248,6 +259,54 @@ export function NuevaSolicitudSheet({ items, onCreated }: Props) {
                     placeholder="Ej. 10A, 3B"
                   />
                 </div>
+              </div>
+
+              {/* Sección — Guía de práctica */}
+              <div className="rounded-xl p-5 space-y-3" style={{ background: 'oklch(0.97 0.008 253)', border: '1px solid var(--border)' }}>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                  Guía de práctica <span className="normal-case font-normal">(opcional)</span>
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  className="hidden"
+                  onChange={e => setGuideFile(e.target.files?.[0] ?? null)}
+                />
+                {guideFile ? (
+                  <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg"
+                    style={{ background: 'oklch(0.94 0.025 264)', border: '1px solid oklch(0.80 0.06 264)' }}>
+                    <FileText className="h-4 w-4 flex-shrink-0" style={{ color: 'oklch(0.44 0.12 253)' }} />
+                    <span className="text-sm flex-1 truncate font-medium" style={{ color: 'oklch(0.30 0.12 253)' }}>
+                      {guideFile.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground flex-shrink-0">
+                      {(guideFile.size / 1024 / 1024).toFixed(1)} MB
+                    </span>
+                    <button
+                      type="button"
+                      className="flex-shrink-0 p-0.5 rounded transition-colors hover:bg-red-100"
+                      onClick={() => { setGuideFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }}
+                    >
+                      <X className="h-3.5 w-3.5" style={{ color: 'oklch(0.565 0.24 27)' }} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full flex items-center justify-center gap-2 py-3 rounded-lg border-2 border-dashed text-sm font-medium transition-colors"
+                    style={{
+                      borderColor: 'oklch(0.78 0.06 253)',
+                      color: 'oklch(0.55 0.08 253)',
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = 'oklch(0.60 0.10 253)'; e.currentTarget.style.background = 'oklch(0.96 0.01 253)' }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = 'oklch(0.78 0.06 253)'; e.currentTarget.style.background = 'transparent' }}
+                  >
+                    <FileUp className="h-4 w-4" />
+                    Adjuntar guía (PDF, imagen — máx. 10 MB)
+                  </button>
+                )}
               </div>
 
               {/* Sección — Materiales */}
