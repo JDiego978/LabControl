@@ -140,7 +140,7 @@ export default function NotificacionesPage() {
         .from('requests')
         .select('id, status, practice_name, class_group, created_at, teacher_id')
         .eq('teacher_id', uid)
-        .in('status', ['aprobado', 'rechazado', 'entregado', 'cancelado'])
+        .in('status', ['aprobado', 'rechazado', 'entregado'])
         .order('created_at', { ascending: false })
         .limit(50)
 
@@ -152,7 +152,6 @@ export default function NotificacionesPage() {
           aprobado:  'solicitud_aprobada',
           rechazado: 'solicitud_rechazada',
           entregado: 'solicitud_entregada',
-          cancelado: 'solicitud_rechazada',
         }
         const kind: EventKind = statusKindMap[r.status] ?? 'solicitud_aprobada'
         return {
