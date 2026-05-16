@@ -263,7 +263,6 @@ export default function AdminPage() {
               className="w-full rounded-lg border px-4 py-2.5 text-sm outline-none focus:ring-2"
               style={{
                 borderColor: pinError ? '#B41E1E' : '#E2E8F0',
-                focusRingColor: '#1565A8',
               }}
             />
             {pinError && <p className="text-xs" style={{ color: '#B41E1E' }}>Contraseña incorrecta</p>}
