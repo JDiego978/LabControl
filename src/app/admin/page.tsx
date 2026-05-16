@@ -346,11 +346,11 @@ export default function AdminPage() {
                           {sc.label}
                         </span>
                       </div>
-                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-1 text-xs" style={{ color: '#6E7890' }}>
+                      <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs" style={{ color: '#6E7890' }}>
                         <div><span className="font-medium">Slug:</span> {t.slug}</div>
                         <div><span className="font-medium">Email:</span> {t.contact_email ?? '—'}</div>
-                        <div><span className="font-medium">Trial hasta:</span> {formatDate(t.trial_ends_at)}</div>
-                        <div><span className="font-medium">Suscripción hasta:</span> {formatDate(t.subscription_expires_at)}</div>
+                        {t.trial_ends_at && <div><span className="font-medium">Trial hasta:</span> {formatDate(t.trial_ends_at)}</div>}
+                        {t.subscription_expires_at && <div><span className="font-medium">Suscripción hasta:</span> {formatDate(t.subscription_expires_at)}</div>}
                       </div>
                       {t.notes && <p className="mt-2 text-xs italic" style={{ color: '#9CA3AF' }}>{t.notes}</p>}
                     </div>
