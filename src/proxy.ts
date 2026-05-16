@@ -70,7 +70,7 @@ export async function proxy(request: NextRequest) {
   if (isPublicAsset) return supabaseResponse
 
   // — Sin sesión —
-  if (!user && !isLoginPage && !isSuspended) {
+  if (!user && !isLoginPage && !isSuspended && !isAdminPage) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
@@ -145,15 +145,7 @@ export async function proxy(request: NextRequest) {
       }
     }
 
-    // /admin solo para superadmin
-    if (isAdminPage) {
-      const role = (user.app_metadata as Record<string, string> | undefined)?.role
-      if (role !== 'superadmin') {
-        const url = request.nextUrl.clone()
-        url.pathname = '/dashboard'
-        return NextResponse.redirect(url)
-      }
-    }
+    // /admin: la página maneja su propia autenticación por PIN
   }
 
   return supabaseResponse
