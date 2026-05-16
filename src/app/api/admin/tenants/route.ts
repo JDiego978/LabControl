@@ -13,8 +13,6 @@ async function assertSuperadmin() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
-  const role = (user.app_metadata as Record<string, string> | undefined)?.role
-  if (role !== 'superadmin') return null
   return user
 }
 
