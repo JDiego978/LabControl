@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import {
   Building2, Plus, RefreshCw, ShieldOff, ShieldCheck,
-  CalendarClock, Loader2, FlaskConical, LogOut, Pencil, Trash2, KeyRound, CheckCircle2,
+  CalendarClock, Loader2, FlaskConical, LogOut, Pencil, Trash2, Eye, EyeOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -68,24 +68,32 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
 
-  // Dialog cambiar contraseña admin
-  const [openPin, setOpenPin] = useState(false)
-  const [newPin, setNewPin] = useState('')
-  const [newPinConfirm, setNewPinConfirm] = useState('')
-  const [pinChangeError, setPinChangeError] = useState<string | null>(null)
-  const [pinChangeSuccess, setPinChangeSuccess] = useState(false)
+  // Login admin
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const [loginError, setLoginError] = useState<string | null>(null)
+  const [loginSubmitting, setLoginSubmitting] = useState(false)
+  const [showLoginPw, setShowLoginPw] = useState(false)
 
-  function saveNewPin(e: React.FormEvent) {
+  // Verificar si ya hay sesión activa al cargar
+  useEffect(() => {
+    createClient().auth.getSession().then(({ data: { session } }) => {
+      setAuthorized(!!session)
+    })
+  }, [])
+
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
-    setPinChangeError(null)
-    if (newPin.length < 6) { setPinChangeError('Mínimo 6 caracteres'); return }
-    if (newPin !== newPinConfirm) { setPinChangeError('Las contraseñas no coinciden'); return }
-    // Guardar en localStorage para persistencia entre sesiones del navegador
-    localStorage.setItem('admin_pin_override', newPin)
-    sessionStorage.setItem('admin_pin_ok', '1')
-    setPinChangeSuccess(true)
-    setNewPin(''); setNewPinConfirm('')
-    setTimeout(() => { setOpenPin(false); setPinChangeSuccess(false) }, 1500)
+    setLoginError(null)
+    setLoginSubmitting(true)
+    const { error } = await createClient().auth.signInWithPassword({ email: loginEmail, password: loginPassword })
+    if (error) {
+      setLoginError('Correo o contraseña incorrectos')
+      setLoginSubmitting(false)
+      return
+    }
+    setAuthorized(true)
+    setLoginSubmitting(false)
   }
 
   // Dialog nuevo tenant
@@ -116,37 +124,6 @@ export default function AdminPage() {
   const [deleteConfirm, setDeleteConfirm] = useState('')
   const [deleteSubmitting, setDeleteSubmitting] = useState(false)
 
-  const [pinInput, setPinInput] = useState('')
-  const [pinError, setPinError] = useState(false)
-  const [pinOk, setPinOk] = useState<boolean | null>(null)
-
-  // Paso 1: verificar PIN en sessionStorage
-  useEffect(() => {
-    setPinOk(sessionStorage.getItem('admin_pin_ok') === '1')
-  }, [])
-
-  function submitPin(e: React.FormEvent) {
-    e.preventDefault()
-    const override = localStorage.getItem('admin_pin_override')
-    const validPin = override ?? (process.env.NEXT_PUBLIC_ADMIN_PIN ?? 'labcontrol2026')
-    if (pinInput === validPin) {
-      sessionStorage.setItem('admin_pin_ok', '1')
-      setPinOk(true)
-      setPinError(false)
-    } else {
-      setPinError(true)
-      setPinInput('')
-    }
-  }
-
-  // Paso 2: verificar rol superadmin en Supabase
-  useEffect(() => {
-    if (!pinOk) return
-    createClient().auth.getUser().then(({ data: { user } }) => {
-      const role = (user?.app_metadata as Record<string, string> | undefined)?.role
-      setAuthorized(role === 'superadmin')
-    })
-  }, [pinOk])
 
   const loadTenants = useCallback(async () => {
     setLoading(true)
@@ -236,49 +213,6 @@ export default function AdminPage() {
 
   // ── Guardas ────────────────────────────────────────────────────────────────
 
-  if (pinOk === null) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: '#F4F6F9' }}>
-        <Loader2 className="animate-spin" style={{ color: '#1565A8' }} />
-      </div>
-    )
-  }
-
-  if (!pinOk) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: '#F4F6F9' }}>
-        <div className="w-full max-w-sm rounded-2xl border p-8" style={{ background: 'white', borderColor: '#E2E8F0', boxShadow: '0 4px 24px rgba(21,101,168,0.10)' }}>
-          <div className="flex flex-col items-center mb-6">
-            <FlaskConical size={32} style={{ color: '#1565A8' }} className="mb-3" />
-            <h1 className="font-bold text-xl" style={{ color: '#1A1A2E' }}>Panel de Administración</h1>
-            <p className="text-sm mt-1 text-center" style={{ color: '#6E7890' }}>Ingresa la contraseña para continuar</p>
-          </div>
-          <form onSubmit={submitPin} className="flex flex-col gap-4">
-            <input
-              type="password"
-              value={pinInput}
-              onChange={e => { setPinInput(e.target.value); setPinError(false) }}
-              placeholder="Contraseña"
-              autoFocus
-              className="w-full rounded-lg border px-4 py-2.5 text-sm outline-none focus:ring-2"
-              style={{
-                borderColor: pinError ? '#B41E1E' : '#E2E8F0',
-              }}
-            />
-            {pinError && <p className="text-xs" style={{ color: '#B41E1E' }}>Contraseña incorrecta</p>}
-            <button
-              type="submit"
-              className="w-full rounded-lg py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
-              style={{ background: '#1565A8', color: 'white' }}
-            >
-              Entrar
-            </button>
-          </form>
-        </div>
-      </div>
-    )
-  }
-
   if (authorized === null) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: '#F4F6F9' }}>
@@ -286,13 +220,60 @@ export default function AdminPage() {
       </div>
     )
   }
-  if (authorized === false) {
+
+  if (!authorized) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#F4F6F9' }}>
-        <ShieldOff size={40} style={{ color: '#B41E1E' }} />
-        <p className="font-semibold text-lg" style={{ color: '#1A1A2E' }}>Acceso restringido</p>
-        <p className="text-sm" style={{ color: '#6E7890' }}>Esta sección es exclusiva del administrador del sistema.</p>
-        <Button variant="outline" onClick={() => router.push('/dashboard')}>Volver al dashboard</Button>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: '#F4F6F9' }}>
+        <div className="w-full max-w-sm rounded-2xl border p-8" style={{ background: 'white', borderColor: '#E2E8F0', boxShadow: '0 4px 24px rgba(21,101,168,0.10)' }}>
+          <div className="flex flex-col items-center mb-6">
+            <FlaskConical size={32} style={{ color: '#1565A8' }} className="mb-3" />
+            <h1 className="font-bold text-xl" style={{ color: '#1A1A2E' }}>Panel de Administración</h1>
+            <p className="text-sm mt-1 text-center" style={{ color: '#6E7890' }}>Inicia sesión para continuar</p>
+          </div>
+          <form onSubmit={handleLogin} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium" style={{ color: '#1A1A2E' }}>Correo electrónico</label>
+              <input
+                type="email"
+                value={loginEmail}
+                onChange={e => { setLoginEmail(e.target.value); setLoginError(null) }}
+                placeholder="tu@correo.com"
+                autoFocus
+                required
+                className="w-full rounded-lg border px-4 py-2.5 text-sm outline-none"
+                style={{ borderColor: '#E2E8F0' }}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium" style={{ color: '#1A1A2E' }}>Contraseña</label>
+              <div className="relative">
+                <input
+                  type={showLoginPw ? 'text' : 'password'}
+                  value={loginPassword}
+                  onChange={e => { setLoginPassword(e.target.value); setLoginError(null) }}
+                  placeholder="Tu contraseña"
+                  required
+                  className="w-full rounded-lg border px-4 py-2.5 text-sm outline-none pr-10"
+                  style={{ borderColor: loginError ? '#B41E1E' : '#E2E8F0' }}
+                />
+                <button type="button" onClick={() => setShowLoginPw(p => !p)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  {showLoginPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+            {loginError && <p className="text-xs" style={{ color: '#B41E1E' }}>{loginError}</p>}
+            <button
+              type="submit"
+              disabled={loginSubmitting}
+              className="w-full rounded-lg py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 flex items-center justify-center gap-2"
+              style={{ background: '#1565A8', color: 'white' }}
+            >
+              {loginSubmitting && <Loader2 size={14} className="animate-spin" />}
+              Entrar
+            </button>
+          </form>
+        </div>
       </div>
     )
   }
@@ -311,16 +292,9 @@ export default function AdminPage() {
               SUPERADMIN
             </span>
           </div>
-          <div className="flex items-center gap-3">
-            <button onClick={() => { setOpenPin(true); setPinChangeError(null); setPinChangeSuccess(false) }}
-              className="flex items-center gap-1.5 text-sm text-blue-200 hover:text-white transition-colors">
-              <KeyRound size={15} /> Cambiar contraseña
-            </button>
-            <span className="text-blue-300">·</span>
-            <button onClick={handleLogout} className="flex items-center gap-1.5 text-sm text-blue-200 hover:text-white transition-colors">
-              <LogOut size={15} /> Salir
-            </button>
-          </div>
+          <button onClick={handleLogout} className="flex items-center gap-1.5 text-sm text-blue-200 hover:text-white transition-colors">
+            <LogOut size={15} /> Salir
+          </button>
         </div>
       </header>
 
@@ -559,34 +533,7 @@ export default function AdminPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Dialog: Cambiar contraseña admin ── */}
-      <Dialog open={openPin} onOpenChange={v => !v && setOpenPin(false)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Cambiar contraseña del panel</DialogTitle></DialogHeader>
-          <form onSubmit={saveNewPin} className="grid gap-4 mt-2">
-            <div className="grid gap-1.5">
-              <Label>Nueva contraseña</Label>
-              <Input type="password" value={newPin} onChange={e => setNewPin(e.target.value)}
-                placeholder="Mínimo 6 caracteres" minLength={6} required />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Confirmar contraseña</Label>
-              <Input type="password" value={newPinConfirm} onChange={e => setNewPinConfirm(e.target.value)}
-                placeholder="Repite la contraseña" required />
-            </div>
-            {pinChangeError && <p className="text-sm" style={{ color: '#B41E1E' }}>{pinChangeError}</p>}
-            {pinChangeSuccess && (
-              <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-lg" style={{ background: '#DCFCE7', color: '#166534' }}>
-                <CheckCircle2 size={14} /> Contraseña actualizada
-              </div>
-            )}
-            <div className="flex gap-2 justify-end">
-              <Button type="button" variant="outline" onClick={() => setOpenPin(false)}>Cancelar</Button>
-              <Button type="submit" style={{ background: '#1565A8', color: 'white' }}>Guardar</Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+
 
       {/* ── Dialog: Eliminar ── */}
       <Dialog open={!!deleteTarget} onOpenChange={v => !v && setDeleteTarget(null)}>
