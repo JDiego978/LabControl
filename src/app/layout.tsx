@@ -27,10 +27,6 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "LabControl — Colegio Americano de Cali",
   description: "Sistema de gestión de inventario de laboratorio",
-  icons: {
-    icon: "/logo-colegio.png",
-    apple: "/logo-colegio.png",
-  },
 };
 
 export default function RootLayout({
