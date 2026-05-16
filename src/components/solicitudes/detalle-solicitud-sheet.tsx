@@ -20,6 +20,7 @@ interface RequestDetail {
   practice_name: string | null
   class_group: string | null
   notes: string | null
+  rejection_reason: string | null
   created_at: string
   teacher_id: string | null
   guide_url: string | null
@@ -48,17 +49,21 @@ export function DetalleSolicitudSheet({ requestId, userRole, userId, onClose, on
   const [loading, setLoading] = useState(false)
   const [updating, setUpdating] = useState(false)
 
+  // Estado para el flujo de rechazo
+  const [rejecting, setRejecting] = useState(false)
+  const [rejectionReason, setRejectionReason] = useState('')
+
   // Estado para el flujo de entrega
   const [delivering, setDelivering] = useState(false)
   const [deliveryQtys, setDeliveryQtys] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    if (!requestId) { setRequest(null); setDelivering(false); return }
+    if (!requestId) { setRequest(null); setDelivering(false); setRejecting(false); setRejectionReason(''); return }
     setLoading(true)
     const supabase = createClient()
     supabase
       .from('requests')
-      .select(`id, status, practice_name, class_group, notes, created_at, teacher_id, guide_url,
+      .select(`id, status, practice_name, class_group, notes, rejection_reason, created_at, teacher_id, guide_url,
         request_items(id, quantity_requested, quantity_delivered, items(name, unit, code))`)
       .eq('id', requestId)
       .single()
@@ -85,6 +90,18 @@ export function DetalleSolicitudSheet({ requestId, userRole, userId, onClose, on
     const supabase = createClient()
     await supabase.from('requests').update({ status }).eq('id', requestId)
     setRequest(prev => prev ? { ...prev, status } : null)
+    setUpdating(false)
+    onStatusChange()
+  }
+
+  const confirmRejection = async () => {
+    if (!requestId || !rejectionReason.trim()) return
+    setUpdating(true)
+    const supabase = createClient()
+    await supabase.from('requests').update({ status: 'rechazado', rejection_reason: rejectionReason.trim() }).eq('id', requestId)
+    setRequest(prev => prev ? { ...prev, status: 'rechazado', rejection_reason: rejectionReason.trim() } : null)
+    setRejecting(false)
+    setRejectionReason('')
     setUpdating(false)
     onStatusChange()
   }
@@ -315,8 +332,20 @@ export function DetalleSolicitudSheet({ requestId, userRole, userId, onClose, on
                   </div>
                 </div>
 
-                {/* Acciones */}
-                {userRole === 'encargado' && request.status === 'pendiente' && (
+                {/* Motivo de rechazo — visible para todos si la solicitud fue rechazada */}
+                {request.status === 'rechazado' && request.rejection_reason && (
+                  <div className="rounded-xl p-5" style={{ background: 'oklch(0.97 0.025 27)', border: '1px solid oklch(0.82 0.08 27)' }}>
+                    <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: 'oklch(0.51 0.22 27)' }}>
+                      Motivo del rechazo
+                    </p>
+                    <p className="text-sm leading-relaxed" style={{ color: 'oklch(0.35 0.18 27)' }}>
+                      {request.rejection_reason}
+                    </p>
+                  </div>
+                )}
+
+                {/* Acciones encargado — pendiente */}
+                {userRole === 'encargado' && request.status === 'pendiente' && !rejecting && (
                   <div className="flex gap-3 pt-1">
                     <Button
                       className="flex-1 h-11 text-sm gap-2 font-semibold"
@@ -331,11 +360,50 @@ export function DetalleSolicitudSheet({ requestId, userRole, userId, onClose, on
                       variant="destructive"
                       className="flex-1 h-11 text-sm gap-2 font-semibold"
                       disabled={updating}
-                      onClick={() => updateStatus('rechazado')}
+                      onClick={() => setRejecting(true)}
                     >
-                      {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                      <X className="h-4 w-4" />
                       Rechazar
                     </Button>
+                  </div>
+                )}
+
+                {/* Formulario de rechazo con motivo */}
+                {userRole === 'encargado' && request.status === 'pendiente' && rejecting && (
+                  <div className="space-y-3 pt-1">
+                    <div className="rounded-xl p-4 space-y-2" style={{ background: 'oklch(0.97 0.025 27)', border: '1px solid oklch(0.82 0.08 27)' }}>
+                      <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'oklch(0.51 0.22 27)' }}>
+                        Motivo del rechazo *
+                      </p>
+                      <textarea
+                        className="w-full text-sm rounded-lg border px-3 py-2 resize-none focus:outline-none focus:ring-2"
+                        style={{ borderColor: 'oklch(0.82 0.08 27)', background: 'white', minHeight: '80px' }}
+                        placeholder="Explica al profesor por qué se rechaza esta solicitud..."
+                        value={rejectionReason}
+                        onChange={e => setRejectionReason(e.target.value)}
+                        autoFocus
+                      />
+                    </div>
+                    <div className="flex gap-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="flex-1 h-11 text-sm"
+                        disabled={updating}
+                        onClick={() => { setRejecting(false); setRejectionReason('') }}
+                      >
+                        Cancelar
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        className="flex-1 h-11 text-sm gap-2 font-semibold"
+                        disabled={updating || !rejectionReason.trim()}
+                        onClick={confirmRejection}
+                      >
+                        {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                        Confirmar rechazo
+                      </Button>
+                    </div>
                   </div>
                 )}
 

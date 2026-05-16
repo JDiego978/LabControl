@@ -1,11 +1,14 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Download, Search, SlidersHorizontal, AlertTriangle, ChevronDown, ChevronUp, EyeOff } from 'lucide-react'
+import { Download, FileText, Search, SlidersHorizontal, AlertTriangle, ChevronDown, ChevronUp, EyeOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
@@ -143,6 +146,105 @@ export default function InventarioPage() {
     URL.revokeObjectURL(url)
   }
 
+  const exportPDF = async () => {
+    const { jsPDF } = await import('jspdf')
+    const autoTable = (await import('jspdf-autotable')).default
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+    const today = new Date().toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' })
+    const pageW = doc.internal.pageSize.getWidth()
+
+    // Franja de cabecera azul institucional
+    doc.setFillColor(21, 101, 168) // #1565A8
+    doc.rect(0, 0, pageW, 22, 'F')
+
+    // Franja dorada inferior del header
+    doc.setFillColor(245, 195, 0) // #F5C300
+    doc.rect(0, 22, pageW, 2, 'F')
+
+    // Título en el header
+    doc.setTextColor(255, 255, 255)
+    doc.setFontSize(13)
+    doc.setFont('helvetica', 'bold')
+    doc.text('LABCONTROL — Inventario de Laboratorio de Química', 12, 10)
+    doc.setFontSize(8)
+    doc.setFont('helvetica', 'normal')
+    doc.text('Colegio Americano de Cali  ·  Iglesia Presbiteriana Cumberland', 12, 16.5)
+    doc.text(`Generado: ${today}`, pageW - 12, 16.5, { align: 'right' })
+
+    // Resumen rápido
+    const danger = filtered.filter(i => getStatus(i) === 'danger').length
+    const warning = filtered.filter(i => getStatus(i) === 'warning').length
+    doc.setTextColor(80, 80, 80)
+    doc.setFontSize(8)
+    doc.setFont('helvetica', 'normal')
+    doc.text(
+      `Total ítems: ${filtered.length}   ·   Stock bajo: ${danger}   ·   Por vencer: ${warning}`,
+      12, 30
+    )
+
+    // Tabla principal
+    autoTable(doc, {
+      startY: 34,
+      head: [['Código', 'Nombre', 'Fórmula', 'Categoría', 'Stock', 'Mínimo', 'Unidad', 'Ubicación', 'Vencimiento', 'Estado']],
+      body: filtered.map(item => [
+        item.code,
+        item.name,
+        item.chemical_details?.formula ?? '—',
+        categoryStyle[item.category]?.label ?? item.category,
+        String(item.stock_current),
+        String(item.stock_minimum),
+        item.unit,
+        item.location?.name ?? '—',
+        item.chemical_details?.expiration_date
+          ? new Date(item.chemical_details.expiration_date).toLocaleDateString('es-CO')
+          : '—',
+        statusStyle[getStatus(item)].label,
+      ]),
+      headStyles: {
+        fillColor: [21, 101, 168],
+        textColor: 255,
+        fontSize: 7.5,
+        fontStyle: 'bold',
+        halign: 'left',
+      },
+      bodyStyles: { fontSize: 7.5, textColor: [40, 40, 40] },
+      alternateRowStyles: { fillColor: [218, 234, 247] }, // #DAEAF7 azul claro institucional
+      columnStyles: {
+        0: { cellWidth: 18, font: 'courier', fontStyle: 'bold' },
+        4: { halign: 'right', cellWidth: 14 },
+        5: { halign: 'right', cellWidth: 14 },
+        9: { cellWidth: 22 },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.column.index === 9) {
+          const val = data.cell.raw as string
+          if (val === 'Stock bajo') {
+            data.cell.styles.textColor = [180, 40, 20]
+            data.cell.styles.fontStyle = 'bold'
+          } else if (val === 'Vence pronto') {
+            data.cell.styles.textColor = [160, 100, 0]
+            data.cell.styles.fontStyle = 'bold'
+          }
+        }
+      },
+      margin: { left: 12, right: 12 },
+    })
+
+    // Pie de página en cada hoja
+    const pageCount = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages()
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i)
+      doc.setFillColor(244, 246, 249)
+      doc.rect(0, doc.internal.pageSize.getHeight() - 8, pageW, 8, 'F')
+      doc.setTextColor(150, 150, 150)
+      doc.setFontSize(6.5)
+      doc.text('Colegio Americano de Cali · Laboratorio de Química', 12, doc.internal.pageSize.getHeight() - 2.5)
+      doc.text(`Página ${i} de ${pageCount}`, pageW - 12, doc.internal.pageSize.getHeight() - 2.5, { align: 'right' })
+    }
+
+    doc.save(`inventario_${new Date().toISOString().slice(0, 10)}.pdf`)
+  }
+
   return (
     <div className="space-y-6 animate-fade-in">
 
@@ -160,10 +262,26 @@ export default function InventarioPage() {
           <p className="text-sm text-muted-foreground mt-1">Reactivos, equipos, vidrio y consumibles</p>
         </div>
         <div className="flex gap-2 flex-shrink-0 pt-1">
-          <Button variant="outline" size="sm" className="h-9 gap-2 text-xs font-medium" onClick={exportCSV} disabled={loading}>
-            <Download className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Exportar</span>
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-medium rounded-md border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:pointer-events-none transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Exportar</span>
+              <ChevronDown className="h-3 w-3 opacity-60" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="text-xs">
+              <DropdownMenuItem onClick={exportCSV} className="gap-2 cursor-pointer">
+                <Download className="h-3.5 w-3.5 text-muted-foreground" />
+                Exportar CSV
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={exportPDF} className="gap-2 cursor-pointer">
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                Exportar PDF
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {userRole === 'encargado' && <ImportarDialog onImported={fetchItems} />}
           {(userRole === 'encargado' || userRole === 'auxiliar') && <RegistrarMovimientoDialog items={itemsForMovimiento} onCreated={fetchItems} />}
           {(userRole === 'encargado' || userRole === 'auxiliar') && <AgregarItemDialog locations={locations} onCreated={fetchItems} />}

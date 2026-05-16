@@ -1,13 +1,27 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Eye, EyeOff } from 'lucide-react'
+import { useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Eye, EyeOff, Clock } from 'lucide-react'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+
+function IdleBanner() {
+  const searchParams = useSearchParams()
+  if (searchParams.get('reason') !== 'idle') return null
+  return (
+    <div className="flex items-start gap-3 rounded-lg border px-4 py-3"
+      style={{ background: 'oklch(0.97 0.015 253)', borderColor: 'oklch(0.80 0.07 253)' }}>
+      <Clock className="h-4 w-4 mt-0.5 flex-shrink-0" style={{ color: 'oklch(0.44 0.12 253)' }} />
+      <p className="text-sm leading-snug" style={{ color: 'oklch(0.35 0.09 253)' }}>
+        Tu sesión se cerró por <strong>30 minutos de inactividad</strong>. Ingresa de nuevo para continuar.
+      </p>
+    </div>
+  )
+}
 
 export default function LoginPage() {
   const router = useRouter()
@@ -194,6 +208,11 @@ export default function LoginPage() {
               Ingresa tus credenciales para acceder al sistema de gestión de laboratorio.
             </p>
           </div>
+
+          {/* Aviso de sesión expirada por inactividad */}
+          <Suspense>
+            <IdleBanner />
+          </Suspense>
 
           {/* Formulario */}
           <form onSubmit={handleLogin} className="space-y-5">

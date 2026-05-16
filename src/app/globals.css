@@ -47,6 +47,10 @@
   --radius-2xl: calc(var(--radius) * 2);
 }
 
+:root, html {
+  color-scheme: light only;
+}
+
 :root {
   /* ─── LabControl — Colegio Americano de Cali ───────────────────────────────
      Brand palette:

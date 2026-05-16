@@ -18,8 +18,11 @@ interface KardexRow {
   reason: string
   created_at: string
   user_id: string | null
+  supplier_id: string | null
+  invoice_ref: string | null
   items: { name: string; unit: string } | null
   profiles: { full_name: string } | null
+  suppliers: { name: string } | null
 }
 
 interface ItemSimple {
@@ -54,7 +57,7 @@ export default function KardexPage() {
     const [{ data: movs }, { data: its }] = await Promise.all([
       supabase
         .from('kardex')
-        .select('id, movement_type, quantity, stock_before, stock_after, reason, created_at, user_id, items(name, unit)')
+        .select('id, movement_type, quantity, stock_before, stock_after, reason, created_at, user_id, supplier_id, invoice_ref, items(name, unit), suppliers(name)')
         .order('created_at', { ascending: false })
         .limit(200),
       supabase.from('items').select('id, name, code, stock_current, unit, active').order('code'),
@@ -76,6 +79,7 @@ export default function KardexPage() {
       profiles: m.user_id && profileMap[m.user_id]
         ? { full_name: profileMap[m.user_id] }
         : null,
+      suppliers: (m as unknown as { suppliers: { name: string } | null }).suppliers ?? null,
     }))
     setMovements(movsWithProfiles)
     setItems(((its as unknown as ItemSimple[]) ?? []).filter(i => i.active !== false))
@@ -86,7 +90,7 @@ export default function KardexPage() {
 
   const exportCSV = () => {
     const rows = [
-      ['Fecha', 'Hora', 'Tipo', 'Ítem', 'Cantidad', 'Unidad', 'Stock anterior', 'Stock resultante', 'Motivo', 'Usuario'],
+      ['Fecha', 'Hora', 'Tipo', 'Ítem', 'Cantidad', 'Unidad', 'Stock anterior', 'Stock resultante', 'Motivo', 'Proveedor', 'Factura', 'Usuario'],
       ...filtered.map(m => {
         const { date, time } = formatDate(m.created_at)
         return [
@@ -99,6 +103,8 @@ export default function KardexPage() {
           m.stock_before,
           m.stock_after,
           m.reason,
+          m.suppliers?.name ?? '',
+          m.invoice_ref ?? '',
           m.profiles?.full_name ?? '',
         ]
       }),
@@ -200,7 +206,7 @@ export default function KardexPage() {
           <table className="w-full text-sm">
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)', background: 'oklch(0.97 0.008 253)' }}>
-                {['Fecha', 'Tipo', 'Ítem', 'Cantidad', 'Stock anterior', 'Stock resultante', 'Motivo', 'Usuario'].map(h => (
+                {['Fecha', 'Tipo', 'Ítem', 'Cantidad', 'Stock anterior', 'Stock resultante', 'Motivo', 'Proveedor / Factura', 'Usuario'].map(h => (
                   <th key={h} className="text-left text-[11px] font-semibold tracking-wider uppercase px-4 py-3"
                     style={{ color: 'var(--muted-foreground)' }}>{h}</th>
                 ))}
@@ -218,7 +224,7 @@ export default function KardexPage() {
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={8} className="text-center py-14 text-muted-foreground text-sm">
+                <tr><td colSpan={9} className="text-center py-14 text-muted-foreground text-sm">
                   {movements.length === 0 ? 'Sin movimientos registrados aún.' : 'Sin resultados.'}
                 </td></tr>
               ) : filtered.map((mov, i) => {
@@ -247,6 +253,14 @@ export default function KardexPage() {
                     <td className="px-4 py-3 text-muted-foreground tabular text-xs">{mov.stock_before} {mov.items?.unit ?? ''}</td>
                     <td className="px-4 py-3 font-semibold tabular text-sm">{mov.stock_after} {mov.items?.unit ?? ''}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground max-w-[180px] truncate">{mov.reason}</td>
+                    <td className="px-4 py-3">
+                      {mov.suppliers?.name || mov.invoice_ref ? (
+                        <div>
+                          {mov.suppliers?.name && <p className="text-xs font-medium text-foreground">{mov.suppliers.name}</p>}
+                          {mov.invoice_ref && <p className="text-[11px] text-muted-foreground font-mono">{mov.invoice_ref}</p>}
+                        </div>
+                      ) : <span className="text-xs text-muted-foreground/40">—</span>}
+                    </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{mov.profiles?.full_name ?? '—'}</td>
                   </tr>
                 )
@@ -303,6 +317,12 @@ export default function KardexPage() {
                   <span className="truncate mr-2">{mov.reason}</span>
                   <span className="flex-shrink-0">{mov.profiles?.full_name ?? '—'}</span>
                 </div>
+                {(mov.suppliers?.name || mov.invoice_ref) && (
+                  <div className="flex items-center gap-2 text-xs pt-1 border-t" style={{ borderColor: 'var(--border)' }}>
+                    {mov.suppliers?.name && <span className="font-medium text-foreground">{mov.suppliers.name}</span>}
+                    {mov.invoice_ref && <span className="font-mono text-muted-foreground">{mov.invoice_ref}</span>}
+                  </div>
+                )}
               </div>
             </div>
           )

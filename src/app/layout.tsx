@@ -27,6 +27,10 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "LabControl — Colegio Americano de Cali",
   description: "Sistema de gestión de inventario de laboratorio",
+  icons: {
+    icon: "/logo-colegio.png",
+    apple: "/logo-colegio.png",
+  },
 };
 
 export default function RootLayout({
@@ -38,6 +42,7 @@ export default function RootLayout({
     <html
       lang="es"
       className={`${libreBaskerville.variable} ${dmSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      style={{ colorScheme: "light" }}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

@@ -13,8 +13,8 @@ function classify(expDate: string): 'vencido' | 'critico' | 'proximo' | 'ok' {
   exp.setHours(0, 0, 0, 0)
   const days = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
   if (days < 0) return 'vencido'
-  if (days <= 30) return 'critico'
-  if (days <= 90) return 'proximo'
+  if (days <= 7)  return 'critico'   // ≤7 días: rojo urgente
+  if (days <= 30) return 'proximo'   // ≤30 días: amarillo aviso
   return 'ok'
 }
 
@@ -37,13 +37,13 @@ const classStyle = {
     label: 'Vencido',
   },
   critico: {
-    badge: { bg: 'oklch(0.97 0.025 90)', text: 'oklch(0.55 0.18 90)', border: 'oklch(0.85 0.12 90)' },
-    bar: 'oklch(0.70 0.17 90)',
+    badge: { bg: 'oklch(0.97 0.025 27)', text: 'oklch(0.51 0.22 27)', border: 'oklch(0.82 0.08 27)' },
+    bar: 'oklch(0.565 0.24 27)',
     label: 'Crítico',
   },
   proximo: {
-    badge: { bg: 'oklch(0.93 0.04 253)', text: 'oklch(0.44 0.12 253)', border: 'oklch(0.75 0.07 253)' },
-    bar: 'oklch(0.44 0.12 253)',
+    badge: { bg: 'oklch(0.97 0.025 90)', text: 'oklch(0.55 0.18 90)', border: 'oklch(0.85 0.12 90)' },
+    bar: 'oklch(0.70 0.17 90)',
     label: 'Próximo',
   },
   ok: {

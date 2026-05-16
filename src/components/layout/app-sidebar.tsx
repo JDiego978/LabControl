@@ -68,7 +68,7 @@ export function AppSidebar({ userName, userRole, userId }: AppSidebarProps) {
     .toUpperCase()
 
   return (
-    <Sidebar>
+    <Sidebar style={{ background: '#0D2B4E', borderRight: '1px solid #1a3a5c' }}>
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <SidebarHeader
         className="px-4 py-4"

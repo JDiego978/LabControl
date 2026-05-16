@@ -221,7 +221,7 @@ export default function SolicitudesPage() {
                               <Check className="h-3 w-3" />Aprobar
                             </Button>
                             <Button variant="destructive" size="sm" className="h-7 text-xs gap-1"
-                              onClick={() => updateStatus(req.id, 'rechazado')}>
+                              onClick={() => setSelectedId(req.id)}>
                               <X className="h-3 w-3" />Rechazar
                             </Button>
                           </>
@@ -306,7 +306,7 @@ export default function SolicitudesPage() {
                         <Check className="h-3 w-3" />Aprobar
                       </Button>
                       <Button variant="destructive" size="sm" className="h-8 text-xs px-3"
-                        onClick={() => updateStatus(req.id, 'rechazado')}>
+                        onClick={() => setSelectedId(req.id)}>
                         <X className="h-3.5 w-3.5" />
                       </Button>
                     </>

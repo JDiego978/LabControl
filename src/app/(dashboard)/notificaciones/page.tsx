@@ -236,18 +236,21 @@ export default function NotificacionesPage() {
   // Supabase Realtime
   useEffect(() => {
     const supabase = createClient()
+    const channelName = `notificaciones-feed-${Math.random().toString(36).slice(2)}`
     let channelRef: ReturnType<typeof supabase.channel> | null = null
+    let cancelled = false
 
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return
+      if (!user || cancelled) return
       setUserId(user.id)
       supabase.from('profiles').select('role').eq('id', user.id).single().then(({ data }) => {
+        if (cancelled) return
         const role = data?.role ?? null
         setUserRole(role)
         loadHistory(role, user.id)
 
         channelRef = supabase
-          .channel('notificaciones-feed')
+          .channel(channelName)
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'requests' }, async (payload) => {
             const r = payload.new as { id: string; status: string; practice_name: string | null; class_group: string | null; teacher_id: string; created_at: string }
             // For profesor, new requests are irrelevant — only status changes matter
@@ -316,7 +319,10 @@ export default function NotificacionesPage() {
       })
     })
 
-    return () => { if (channelRef) supabase.removeChannel(channelRef) }
+    return () => {
+      cancelled = true
+      if (channelRef) supabase.removeChannel(channelRef)
+    }
   }, [loadHistory, prepend])
 
   return (

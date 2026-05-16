@@ -49,3 +49,26 @@ skills-lock.json
 # test scripts and screenshots
 test-*.js
 test-*.png
+
+# PDFs generados
+*.pdf
+
+# Screenshots de revisión
+cap-*.png
+debug-*.png
+review-*.png
+aux-*.png
+prof-*.png
+verify-*.png
+doc-screenshots/
+
+# Scripts de administración y seed
+scripts/
+generate-docs.js
+generate-docs-tmp.js
+generate-market-study.js
+
+# Migraciones SQL
+supabase/migrations/
+
+.vercel

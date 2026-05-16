@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +18,11 @@ interface Item {
   unit: string
 }
 
+interface Supplier {
+  id: string
+  name: string
+}
+
 interface Props {
   items: Item[]
   onCreated: () => void
@@ -29,14 +34,23 @@ export function RegistrarMovimientoDialog({ items, onCreated, trigger, defaultIt
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [form, setForm] = useState({
     item_id: defaultItemId ?? '',
     movement_type: 'entrada',
     quantity: '',
     reason: '',
+    supplier_id: '',
+    invoice_ref: '',
   })
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
+
+  useEffect(() => {
+    if (!open) return
+    const supabase = createClient()
+    supabase.from('suppliers').select('id, name').order('name').then(({ data }) => setSuppliers(data ?? []))
+  }, [open])
 
   const selectedItem = items.find(i => i.id === form.item_id)
   const qty = parseFloat(form.quantity) || 0
@@ -63,6 +77,8 @@ export function RegistrarMovimientoDialog({ items, onCreated, trigger, defaultIt
       stock_after: stockAfter,
       reason: form.reason,
       user_id: user.id,
+      supplier_id: form.movement_type === 'entrada' && form.supplier_id ? form.supplier_id : null,
+      invoice_ref: form.movement_type === 'entrada' && form.invoice_ref ? form.invoice_ref : null,
     })
 
     if (kardexErr) { setError(kardexErr.message); setLoading(false); return }
@@ -71,7 +87,7 @@ export function RegistrarMovimientoDialog({ items, onCreated, trigger, defaultIt
 
     setLoading(false)
     setOpen(false)
-    setForm({ item_id: defaultItemId ?? '', movement_type: 'entrada', quantity: '', reason: '' })
+    setForm({ item_id: defaultItemId ?? '', movement_type: 'entrada', quantity: '', reason: '', supplier_id: '', invoice_ref: '' })
     onCreated()
   }
 
@@ -154,6 +170,36 @@ export function RegistrarMovimientoDialog({ items, onCreated, trigger, defaultIt
                 }}>
                   {stockAfter} <span className="text-xs font-normal text-muted-foreground">{selectedItem.unit}</span>
                 </p>
+              </div>
+            </div>
+          )}
+
+          {form.movement_type === 'entrada' && (
+            <div className="rounded-lg border p-3 space-y-3" style={{ borderColor: 'oklch(0.80 0.06 253)', background: 'oklch(0.97 0.008 253)' }}>
+              <p className="text-[11px] font-semibold tracking-wider uppercase" style={{ color: 'oklch(0.44 0.12 253)' }}>
+                Datos de compra (opcional)
+              </p>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Proveedor</Label>
+                <Select value={form.supplier_id} onValueChange={v => set('supplier_id', v ?? '')}>
+                  <SelectTrigger className="h-9 text-sm bg-white">
+                    {form.supplier_id
+                      ? <span>{suppliers.find(s => s.id === form.supplier_id)?.name}</span>
+                      : <SelectValue placeholder="Seleccionar proveedor..." />
+                    }
+                  </SelectTrigger>
+                  <SelectContent>
+                    {suppliers.map(s => (
+                      <SelectItem key={s.id} value={s.id} className="text-sm">{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">N° Factura / Referencia</Label>
+                <Input className="h-9 text-sm bg-white" value={form.invoice_ref}
+                  onChange={e => set('invoice_ref', e.target.value)}
+                  placeholder="Ej: FAC-2024-001" />
               </div>
             </div>
           )}
