@@ -64,7 +64,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const isLoginPage   = pathname === '/login'
   const isSuspended   = pathname === '/suspended'
-  const isAdminPage   = pathname.startsWith('/admin')
+  const isAdminPage   = pathname.startsWith('/admin') || pathname.startsWith('/api/admin')
   const isPublicAsset = pathname.startsWith('/_next') || pathname.startsWith('/favicon')
 
   if (isPublicAsset) return supabaseResponse
