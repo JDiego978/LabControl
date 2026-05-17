@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import {
   Building2, Plus, RefreshCw, ShieldOff, ShieldCheck,
   CalendarClock, Loader2, FlaskConical, LogOut, Pencil, Trash2, Eye, EyeOff,
+  Users, UserPlus, RotateCcw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +25,14 @@ interface Tenant {
   subscription_expires_at: string | null
   contact_email: string | null
   notes: string | null
+  created_at: string
+}
+
+interface TenantUser {
+  id: string
+  full_name: string
+  email: string | null
+  role: 'encargado' | 'auxiliar' | 'profesor'
   created_at: string
 }
 
@@ -58,6 +67,7 @@ function statusConfig(t: Tenant) {
 }
 
 const MONTHS_OPTIONS = ['1','2','3','6','12','24']
+const ROLE_LABELS: Record<string, string> = { encargado: 'Encargado', auxiliar: 'Auxiliar', profesor: 'Profesor' }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
@@ -75,7 +85,6 @@ export default function AdminPage() {
   const [loginSubmitting, setLoginSubmitting] = useState(false)
   const [showLoginPw, setShowLoginPw] = useState(false)
 
-  // Verificar si ya hay sesión activa al cargar
   useEffect(() => {
     createClient().auth.getSession().then(({ data: { session } }) => {
       setAuthorized(!!session)
@@ -109,8 +118,9 @@ export default function AdminPage() {
   // Dialog renovar
   const [renewTarget, setRenewTarget] = useState<Tenant | null>(null)
   const [renewMonths, setRenewMonths] = useState('12')
+  const [renewReset, setRenewReset] = useState(false)
 
-  // Dialog editar
+  // Dialog editar tenant
   const [editTarget, setEditTarget] = useState<Tenant | null>(null)
   const [editName, setEditName] = useState('')
   const [editSlug, setEditSlug] = useState('')
@@ -119,11 +129,25 @@ export default function AdminPage() {
   const [editSubmitting, setEditSubmitting] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
 
-  // Dialog eliminar
+  // Dialog eliminar tenant
   const [deleteTarget, setDeleteTarget] = useState<Tenant | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState('')
   const [deleteSubmitting, setDeleteSubmitting] = useState(false)
 
+  // Dialog usuarios
+  const [usersTarget, setUsersTarget] = useState<Tenant | null>(null)
+  const [users, setUsers] = useState<TenantUser[]>([])
+  const [usersLoading, setUsersLoading] = useState(false)
+  const [openNewUser, setOpenNewUser] = useState(false)
+  const [newUserName, setNewUserName] = useState('')
+  const [newUserEmail, setNewUserEmail] = useState('')
+  const [newUserPassword, setNewUserPassword] = useState('')
+  const [newUserRole, setNewUserRole] = useState<'encargado' | 'auxiliar' | 'profesor'>('profesor')
+  const [newUserSubmitting, setNewUserSubmitting] = useState(false)
+  const [newUserError, setNewUserError] = useState<string | null>(null)
+  const [showNewUserPw, setShowNewUserPw] = useState(false)
+  const [deleteUserTarget, setDeleteUserTarget] = useState<TenantUser | null>(null)
+  const [deleteUserSubmitting, setDeleteUserSubmitting] = useState(false)
 
   const loadTenants = useCallback(async () => {
     setLoading(true)
@@ -133,6 +157,15 @@ export default function AdminPage() {
   }, [])
 
   useEffect(() => { if (authorized) loadTenants() }, [authorized, loadTenants])
+
+  async function loadUsers(tenant: Tenant) {
+    setUsersTarget(tenant)
+    setUsersLoading(true)
+    setUsers([])
+    const res = await fetch(`/api/admin/users?tenant_id=${tenant.id}`)
+    if (res.ok) setUsers(await res.json())
+    setUsersLoading(false)
+  }
 
   async function doAction(id: string, action: string, months?: number) {
     setActionLoading(id + action)
@@ -179,12 +212,9 @@ export default function AdminPage() {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        id: editTarget.id,
-        action: 'edit',
-        name: editName,
-        slug: editSlug,
-        contact_email: editEmail || null,
-        notes: editNotes || null,
+        id: editTarget.id, action: 'edit',
+        name: editName, slug: editSlug,
+        contact_email: editEmail || null, notes: editNotes || null,
       }),
     })
     if (!res.ok) {
@@ -204,6 +234,42 @@ export default function AdminPage() {
     })
     setDeleteTarget(null); setDeleteConfirm(''); setDeleteSubmitting(false)
     await loadTenants()
+  }
+
+  async function createUser() {
+    if (!usersTarget) return
+    if (!newUserName || !newUserEmail || !newUserPassword) { setNewUserError('Nombre, email y contraseña son requeridos'); return }
+    setNewUserSubmitting(true); setNewUserError(null)
+    const res = await fetch('/api/admin/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tenant_id: usersTarget.id,
+        full_name: newUserName,
+        email: newUserEmail,
+        password: newUserPassword,
+        role: newUserRole,
+      }),
+    })
+    if (!res.ok) {
+      const d = await res.json(); setNewUserError(d.error); setNewUserSubmitting(false); return
+    }
+    setOpenNewUser(false)
+    setNewUserName(''); setNewUserEmail(''); setNewUserPassword(''); setNewUserRole('profesor')
+    setNewUserSubmitting(false)
+    await loadUsers(usersTarget)
+  }
+
+  async function deleteUser() {
+    if (!deleteUserTarget || !usersTarget) return
+    setDeleteUserSubmitting(true)
+    await fetch('/api/admin/users', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: deleteUserTarget.id }),
+    })
+    setDeleteUserTarget(null); setDeleteUserSubmitting(false)
+    await loadUsers(usersTarget)
   }
 
   async function handleLogout() {
@@ -358,7 +424,7 @@ export default function AdminPage() {
                     {/* Acciones */}
                     <div className="flex flex-wrap gap-2 shrink-0">
                       <Button size="sm" variant="outline"
-                        onClick={() => { setRenewTarget(t); setRenewMonths('12') }}
+                        onClick={() => { setRenewTarget(t); setRenewMonths('12'); setRenewReset(false) }}
                         disabled={!!actionLoading} className="text-xs"
                         style={{ borderColor: '#1565A8', color: '#1565A8' }}>
                         <CalendarClock size={13} className="mr-1" /> Renovar
@@ -389,14 +455,18 @@ export default function AdminPage() {
                         </Button>
                       )}
 
-                      {/* Editar */}
+                      <Button size="sm" variant="outline"
+                        onClick={() => loadUsers(t)}
+                        disabled={!!actionLoading} className="text-xs">
+                        <Users size={13} className="mr-1" /> Usuarios
+                      </Button>
+
                       <Button size="sm" variant="outline"
                         onClick={() => openEdit(t)}
                         disabled={!!actionLoading} className="text-xs">
                         <Pencil size={13} className="mr-1" /> Editar
                       </Button>
 
-                      {/* Eliminar */}
                       <Button size="sm" variant="outline"
                         onClick={() => { setDeleteTarget(t); setDeleteConfirm('') }}
                         disabled={!!actionLoading} className="text-xs"
@@ -506,9 +576,6 @@ export default function AdminPage() {
               <p className="text-sm" style={{ color: '#6E7890' }}>
                 Colegio: <span className="font-semibold" style={{ color: '#1A1A2E' }}>{renewTarget.name}</span>
               </p>
-              <p className="text-xs" style={{ color: '#6E7890' }}>
-                Si ya tiene suscripción vigente, los meses se suman a la fecha actual de vencimiento.
-              </p>
               <div className="grid gap-1.5">
                 <Label>Meses a renovar</Label>
                 <Select value={renewMonths} onValueChange={v => v && setRenewMonths(v)}>
@@ -518,11 +585,37 @@ export default function AdminPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {/* Opción reiniciar contador */}
+              <label className="flex items-start gap-3 cursor-pointer rounded-lg border p-3"
+                style={{ borderColor: renewReset ? '#1565A8' : '#E2E8F0', background: renewReset ? '#DAEAF7' : 'transparent' }}>
+                <input
+                  type="checkbox"
+                  checked={renewReset}
+                  onChange={e => setRenewReset(e.target.checked)}
+                  className="mt-0.5 accent-blue-700"
+                />
+                <div>
+                  <div className="text-sm font-medium flex items-center gap-1.5" style={{ color: '#1A1A2E' }}>
+                    <RotateCcw size={13} style={{ color: '#1565A8' }} />
+                    Reiniciar contador desde hoy
+                  </div>
+                  <p className="text-xs mt-0.5" style={{ color: '#6E7890' }}>
+                    Ignora la fecha de vencimiento actual. Útil para pruebas o correcciones.
+                    {!renewReset && renewTarget.subscription_expires_at && (
+                      <span> Sin marcar, los meses se suman al {formatDate(renewTarget.subscription_expires_at)}.</span>
+                    )}
+                  </p>
+                </div>
+              </label>
+
               <div className="flex gap-2 justify-end pt-1">
                 <Button variant="outline" onClick={() => setRenewTarget(null)}>Cancelar</Button>
-                <Button onClick={() => doAction(renewTarget.id, 'renew', parseInt(renewMonths))}
-                  disabled={!!actionLoading} style={{ background: '#1565A8', color: 'white' }}>
-                  {actionLoading === renewTarget.id + 'renew'
+                <Button
+                  onClick={() => doAction(renewTarget.id, renewReset ? 'renew_reset' : 'renew', parseInt(renewMonths))}
+                  disabled={!!actionLoading}
+                  style={{ background: '#1565A8', color: 'white' }}>
+                  {actionLoading === renewTarget.id + (renewReset ? 'renew_reset' : 'renew')
                     ? <Loader2 size={14} className="animate-spin mr-1" />
                     : <CalendarClock size={14} className="mr-1" />}
                   Confirmar renovación
@@ -533,9 +626,7 @@ export default function AdminPage() {
         </DialogContent>
       </Dialog>
 
-
-
-      {/* ── Dialog: Eliminar ── */}
+      {/* ── Dialog: Eliminar tenant ── */}
       <Dialog open={!!deleteTarget} onOpenChange={v => !v && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Eliminar colegio</DialogTitle></DialogHeader>
@@ -550,11 +641,7 @@ export default function AdminPage() {
                 Para confirmar, escribe el nombre del colegio:{' '}
                 <span className="font-semibold" style={{ color: '#1A1A2E' }}>{deleteTarget.name}</span>
               </p>
-              <Input
-                value={deleteConfirm}
-                onChange={e => setDeleteConfirm(e.target.value)}
-                placeholder={deleteTarget.name}
-              />
+              <Input value={deleteConfirm} onChange={e => setDeleteConfirm(e.target.value)} placeholder={deleteTarget.name} />
               <div className="flex gap-2 justify-end pt-1">
                 <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancelar</Button>
                 <Button
@@ -563,6 +650,121 @@ export default function AdminPage() {
                   style={{ background: '#B41E1E', color: 'white' }}>
                   {deleteSubmitting && <Loader2 size={14} className="animate-spin mr-1" />}
                   <Trash2 size={14} className="mr-1" /> Eliminar definitivamente
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Dialog: Usuarios del tenant ── */}
+      <Dialog open={!!usersTarget} onOpenChange={v => { if (!v) { setUsersTarget(null); setOpenNewUser(false) } }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users size={16} />
+              Usuarios — {usersTarget?.name}
+            </DialogTitle>
+          </DialogHeader>
+
+          {!openNewUser ? (
+            <div className="grid gap-4 mt-2">
+              {/* Lista de usuarios */}
+              {usersLoading ? (
+                <div className="flex justify-center py-6"><Loader2 className="animate-spin" style={{ color: '#1565A8' }} /></div>
+              ) : users.length === 0 ? (
+                <div className="text-center py-6" style={{ color: '#6E7890' }}>
+                  <Users size={28} className="mx-auto mb-2 opacity-30" />
+                  <p className="text-sm">No hay usuarios en este colegio aún.</p>
+                </div>
+              ) : (
+                <div className="grid gap-2 max-h-64 overflow-y-auto">
+                  {users.map(u => (
+                    <div key={u.id} className="flex items-center justify-between rounded-lg border px-3 py-2"
+                      style={{ borderColor: '#E2E8F0' }}>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate" style={{ color: '#1A1A2E' }}>{u.full_name}</p>
+                        <p className="text-xs truncate" style={{ color: '#6E7890' }}>{u.email ?? '—'}</p>
+                        <span className="text-xs font-medium" style={{ color: '#1565A8' }}>{ROLE_LABELS[u.role]}</span>
+                      </div>
+                      <button
+                        onClick={() => setDeleteUserTarget(u)}
+                        className="ml-3 shrink-0 text-gray-300 hover:text-red-500 transition-colors">
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Confirmar eliminar usuario */}
+              {deleteUserTarget && (
+                <div className="rounded-lg border p-3" style={{ background: '#FEF2F2', borderColor: '#FECACA' }}>
+                  <p className="text-sm" style={{ color: '#991B1B' }}>
+                    ¿Eliminar a <span className="font-semibold">{deleteUserTarget.full_name}</span>? Esta acción no se puede deshacer.
+                  </p>
+                  <div className="flex gap-2 mt-2">
+                    <Button size="sm" variant="outline" onClick={() => setDeleteUserTarget(null)}>Cancelar</Button>
+                    <Button size="sm" onClick={deleteUser} disabled={deleteUserSubmitting}
+                      style={{ background: '#B41E1E', color: 'white' }}>
+                      {deleteUserSubmitting && <Loader2 size={12} className="animate-spin mr-1" />}
+                      Eliminar
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-1">
+                <Button onClick={() => { setOpenNewUser(true); setNewUserError(null) }}
+                  style={{ background: '#1565A8', color: 'white' }} size="sm">
+                  <UserPlus size={14} className="mr-1" /> Agregar usuario
+                </Button>
+              </div>
+            </div>
+          ) : (
+            /* Formulario nuevo usuario */
+            <div className="grid gap-4 mt-2">
+              <div className="grid gap-1.5">
+                <Label>Nombre completo</Label>
+                <Input value={newUserName} onChange={e => setNewUserName(e.target.value)} placeholder="Carlos Pérez" />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Correo electrónico</Label>
+                <Input value={newUserEmail} onChange={e => setNewUserEmail(e.target.value)} type="email" placeholder="carlos@colegio.edu.co" />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Contraseña temporal</Label>
+                <div className="relative">
+                  <Input
+                    value={newUserPassword}
+                    onChange={e => setNewUserPassword(e.target.value)}
+                    type={showNewUserPw ? 'text' : 'password'}
+                    placeholder="Mínimo 6 caracteres"
+                    className="pr-10"
+                  />
+                  <button type="button" onClick={() => setShowNewUserPw(p => !p)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                    {showNewUserPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Rol</Label>
+                <Select value={newUserRole} onValueChange={v => v && setNewUserRole(v as typeof newUserRole)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="encargado">Encargado — acceso total</SelectItem>
+                    <SelectItem value="auxiliar">Auxiliar — inventario y entregas</SelectItem>
+                    <SelectItem value="profesor">Profesor — solo solicitudes</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {newUserError && <p className="text-sm" style={{ color: '#B41E1E' }}>{newUserError}</p>}
+              <div className="flex gap-2 justify-end pt-1">
+                <Button variant="outline" onClick={() => setOpenNewUser(false)}>Volver</Button>
+                <Button onClick={createUser} disabled={newUserSubmitting} style={{ background: '#1565A8', color: 'white' }}>
+                  {newUserSubmitting && <Loader2 size={14} className="animate-spin mr-1" />}
+                  Crear usuario
                 </Button>
               </div>
             </div>

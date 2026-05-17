@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest) {
   let update: Record<string, unknown> = {}
 
   if (action === 'renew') {
-    // Renovar suscripción desde hoy (o desde la fecha actual si aún vigente)
+    // Suma meses a la fecha de vencimiento actual si aún vigente, sino desde hoy
     const { data: tenant } = await sb.from('tenants').select('subscription_expires_at').eq('id', id).single()
     const base = tenant?.subscription_expires_at && new Date(tenant.subscription_expires_at) > now
       ? new Date(tenant.subscription_expires_at)
@@ -88,6 +88,14 @@ export async function PATCH(req: NextRequest) {
     update = {
       status: 'active',
       subscription_expires_at: new Date(base.getTime() + ms).toISOString(),
+      trial_ends_at: null,
+    }
+  } else if (action === 'renew_reset') {
+    // Reinicia el contador desde hoy (ignora fecha vigente — útil para pruebas)
+    const ms = (months || 12) * 30 * 24 * 60 * 60 * 1000
+    update = {
+      status: 'active',
+      subscription_expires_at: new Date(now.getTime() + ms).toISOString(),
       trial_ends_at: null,
     }
   } else if (action === 'trial') {
