@@ -68,7 +68,6 @@ trial (configurable days)
 
 - **Chemical details** — CAS number, formula, concentration, purity, physical state per reagent
 - **Expiry tracking** — Visual alerts when chemicals are near or past expiration
-- **AI-powered guides** — Auto-generates safety and procedure guides for lab practices (Claude API)
 - **Item images** — Upload and display photos of equipment and reagents
 - **Bulk import** — Upload Excel files to populate inventory in bulk
 - **Idle timeout** — Auto-logout after inactivity for shared lab computers
